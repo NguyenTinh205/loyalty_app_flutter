@@ -1,0 +1,6 @@
+flutter_launcher_icons:
+  android: "launcher_icon"
+  ios: true
+  image_path: "docs/logo_tivi_buffet_blue_gold.png"
+  adaptive_icon_background: "#FFFFFF"
+  adaptive_icon_foreground: "docs/logo_tivi_buffet_blue_gold.png"
