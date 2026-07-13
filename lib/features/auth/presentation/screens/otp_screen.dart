@@ -6,6 +6,8 @@ import 'package:go_router/go_router.dart';
 import 'package:sms_autofill/sms_autofill.dart';
 import 'package:alt_sms_autofill/alt_sms_autofill.dart';
 import '../../../../core/di/injection.dart';
+import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_text_styles.dart';
 import '../controller/auth_bloc.dart';
 
 class OtpScreen extends StatefulWidget {
@@ -106,23 +108,49 @@ class _OtpScreenState extends State<OtpScreen> with CodeAutoFill {
           } else if (state.errorMessage != null) {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
-                content: Text(state.errorMessage!),
-                backgroundColor: Colors.red,
+                content: Row(
+                  children: [
+                    const Icon(
+                      Icons.error_outline_rounded,
+                      color: Colors.white,
+                      size: 24,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        state.errorMessage!,
+                        style: AppTextStyles.bodyM.copyWith(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                backgroundColor: AppColors.error,
                 behavior: SnackBarBehavior.floating,
+                elevation: 4,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                margin: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 20,
+                ),
+                duration: const Duration(seconds: 4),
               ),
             );
           }
         },
         child: Scaffold(
-          backgroundColor: const Color(0xFFFAF9FF),
+          backgroundColor: AppColors.background,
           appBar: AppBar(
-            backgroundColor: Colors.white,
+            backgroundColor: Colors.transparent,
             elevation: 0,
-            title: const Text(
-              'Xác thực OTP',
-              style: TextStyle(color: Color(0xFF735C00), fontWeight: FontWeight.bold),
+            leading: IconButton(
+              icon: const Icon(Icons.arrow_back_ios_new_rounded, color: AppColors.textPrimary),
+              onPressed: () => context.pop(),
             ),
-            iconTheme: const IconThemeData(color: Color(0xFF735C00)),
             centerTitle: true,
           ),
           body: SafeArea(
@@ -132,14 +160,17 @@ class _OtpScreenState extends State<OtpScreen> with CodeAutoFill {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const SizedBox(height: 20),
-                  const Text(
+                  Text(
                     'Nhập mã xác thực',
-                    style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+                    style: AppTextStyles.h1.copyWith(
+                      color: AppColors.textPrimary,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                   const SizedBox(height: 8),
                   Text(
                     'Mã OTP đã được gửi đến số ${widget.phone}',
-                    style: const TextStyle(color: Colors.grey, fontSize: 16),
+                    style: AppTextStyles.bodyM.copyWith(color: AppColors.textSecondary),
                   ),
                   const SizedBox(height: 40),
                   TextField(
@@ -147,23 +178,29 @@ class _OtpScreenState extends State<OtpScreen> with CodeAutoFill {
                     keyboardType: TextInputType.number,
                     autofillHints: const [AutofillHints.oneTimeCode],
                     textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, letterSpacing: 8),
+                    style: AppTextStyles.h1.copyWith(
+                      fontWeight: FontWeight.bold,
+                      letterSpacing: 12,
+                    ),
                     decoration: InputDecoration(
                       hintText: '000000',
-                      hintStyle: TextStyle(color: Colors.grey.withOpacity(0.3), letterSpacing: 8),
+                      hintStyle: AppTextStyles.h1.copyWith(
+                        color: AppColors.grey300,
+                        letterSpacing: 12,
+                      ),
                       filled: true,
-                      fillColor: Colors.white,
+                      fillColor: AppColors.surface,
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide(color: Colors.black.withOpacity(0.05)),
+                        borderSide: const BorderSide(color: AppColors.grey200),
                       ),
                       enabledBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide(color: Colors.black.withOpacity(0.05)),
+                        borderSide: const BorderSide(color: AppColors.grey200),
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
-                        borderSide: const BorderSide(color: Color(0xFF735C00), width: 2),
+                        borderSide: const BorderSide(color: AppColors.gold, width: 1.5),
                       ),
                     ),
                     maxLength: 6,
@@ -185,8 +222,13 @@ class _OtpScreenState extends State<OtpScreen> with CodeAutoFill {
                                   }
                                 },
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF735C00),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                            backgroundColor: AppColors.gold.withOpacity(0.08),
+                            foregroundColor: AppColors.gold,
+                            elevation: 0,
+                            side: const BorderSide(color: AppColors.gold, width: 1.5),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
                           ),
                           child: state.isLoading
                               ? const SizedBox(
@@ -194,10 +236,18 @@ class _OtpScreenState extends State<OtpScreen> with CodeAutoFill {
                                   width: 24,
                                   child: CircularProgressIndicator(
                                     strokeWidth: 2,
-                                    valueColor: AlwaysStoppedAnimation(Colors.white),
+                                    valueColor: AlwaysStoppedAnimation(
+                                      AppColors.gold,
+                                    ),
                                   ),
                                 )
-                              : const Text('XÁC NHẬN', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                              : Text(
+                                  'XÁC NHẬN',
+                                  style: AppTextStyles.button.copyWith(
+                                    fontSize: 16,
+                                    color: AppColors.gold,
+                                  ),
+                                ),
                         ),
                       );
                     },
@@ -217,9 +267,9 @@ class _OtpScreenState extends State<OtpScreen> with CodeAutoFill {
                           : null,
                       child: Text(
                         _canResend ? 'Gửi lại mã' : 'Gửi lại mã (${_secondsRemaining}s)',
-                        style: TextStyle(
-                          color: _canResend ? const Color(0xFF735C00) : Colors.grey,
-                          fontWeight: FontWeight.w600,
+                        style: AppTextStyles.bodyM.copyWith(
+                          color: _canResend ? AppColors.gold : AppColors.grey400,
+                          fontWeight: FontWeight.bold,
                         ),
                       ),
                     ),

@@ -1,22 +1,61 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../../../../core/di/injection.dart';
+import '../controller/branches_bloc.dart';
+import '../controller/branches_event.dart';
+import '../controller/branches_state.dart';
 
-class BranchesScreen extends StatelessWidget {
+class BranchesScreen extends StatelessWidget {  
   const BranchesScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
+    return BlocProvider<BranchesBloc>(
+      create: (context) => sl<BranchesBloc>()..add(FetchBranches()),
+      child: const _BranchesContentScreen(),
+    );
+  }
+}
+
+class _BranchesContentScreen extends StatefulWidget {
+  const _BranchesContentScreen();
+
+  @override
+  State<_BranchesContentScreen> createState() => _BranchesContentScreenState();
+}
+
+class _BranchesContentScreenState extends State<_BranchesContentScreen> {
+  final TextEditingController _searchController = TextEditingController();
+  String _searchQuery = '';
+
+  // Danh sách các hình ảnh cửa hàng đẹp mắt để thay đổi ngẫu nhiên
+  final List<String> _branchImages = [
+    'https://images.unsplash.com/photo-1554118811-1e0d58224f24?q=80&w=600&auto=format&fit=crop',
+    'https://images.unsplash.com/photo-1498804103079-a6351b050096?q=80&w=600&auto=format&fit=crop',
+    'https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?q=80&w=600&auto=format&fit=crop',
+    'https://images.unsplash.com/photo-1501339847302-ac426a4a7cbb?q=80&w=600&auto=format&fit=crop',
+  ];
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFFBF9F8), // bg-background in HTML
+      backgroundColor: const Color(0xFFFBF9F8),
       appBar: AppBar(
         backgroundColor: Colors.white,
         elevation: 0,
         centerTitle: true,
         title: const Text(
-          'Vị trí',
+          'Hệ thống cửa hàng',
           style: TextStyle(
-            color: Color(0xFF1B1C1C), // text-primary
+            color: Color(0xFF1B1C1C),
             fontWeight: FontWeight.bold,
             fontSize: 18,
           ),
@@ -24,16 +63,10 @@ class BranchesScreen extends StatelessWidget {
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(1),
           child: Container(
-            color: const Color(0xFFE4E2E2), // border-outline-variant
+            color: const Color(0xFFE4E2E2),
             height: 1,
           ),
         ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.map_outlined, color: Color(0xFF1B1C1C)),
-            onPressed: () {},
-          ),
-        ],
       ),
       body: Column(
         children: [
@@ -41,16 +74,22 @@ class BranchesScreen extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.all(16.0),
             child: Container(
-              height: 56, // h-14
+              height: 56,
               decoration: BoxDecoration(
                 color: Colors.white,
-                borderRadius: BorderRadius.circular(8), // rounded-lg
+                borderRadius: BorderRadius.circular(8),
                 border: Border.all(
                   color: const Color(0xFFC4C7C7).withOpacity(0.5),
                 ),
               ),
-              child: const TextField(
-                decoration: InputDecoration(
+              child: TextField(
+                controller: _searchController,
+                onChanged: (val) {
+                  setState(() {
+                    _searchQuery = val.toLowerCase();
+                  });
+                },
+                decoration: const InputDecoration(
                   hintText: 'Tìm cửa hàng...',
                   hintStyle: TextStyle(
                     color: Color(0xFF747878),
@@ -69,38 +108,72 @@ class BranchesScreen extends StatelessWidget {
 
           // Branch list
           Expanded(
-            child: ListView(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              children: [
-                _buildBranchCard(
-                  context: context,
-                  name: 'Grand Buffet - Quận 1',
-                  address: '123 Lê Lợi, Phường Bến Thành, Quận 1, TP. HCM',
-                  distance: '0.5 km',
-                  isOpen: true,
-                  imageUrl: 'https://lh3.googleusercontent.com/aida-public/AB6AXuB4293MyXYdQPhKvK1AcEBedOOUMbcGvTXB35xkJmEU2pVEP2d5inII-efca2CJ4sGbYIqqBO2PiFfhBzX3yoRewlLa2kViWzBkINElhXHlPAOr50cN8HJHzYIv558s90LBql5Ks1it0E2v0vTa0QEe2TkdbH-t_zBT0feiEmEH4Y-6kJB1lJCduNPnhku6DpF0qP5azEpt7mkJS6SN_oGm0dffHYxcAW8axx8MqJMz4oIQt32ClJggNIg99eJos7U1UjxJ2N2_8bMR',
-                  phone: '028 3823 4567',
-                ),
-                _buildBranchCard(
-                  context: context,
-                  name: 'Grand Buffet - Quận 7',
-                  address: '456 Nguyễn Văn Linh, Quận 7, TP. HCM',
-                  distance: '3.2 km',
-                  isOpen: true,
-                  imageUrl: 'https://lh3.googleusercontent.com/aida-public/AB6AXuANGXG4gutdlmM2JL2gZaW846m-9in5HGiY7FCGpC6HHfiL2WbgD1QyTf6NNUnSVeEIi14GfZ8HBaqpWvGLDAIYKu0Yd2F8AiIBU8gWiDwKkF6WC6fvjAeTUeJM3Pt_BWQVxjvsL6TqxZMVKhqDlsbvOJZdvXZcTDi-zfwLlWasxWI9OoNAfScM96jd87TExQm39S6eii_ZIbP2OClfkQncH4gWlnQrJTTLiZoH24JYI-GnVBO52n-8KO3I3AXQtmIbO9Mnbe5F0-fc',
-                  phone: '028 5412 3456',
-                ),
-                _buildBranchCard(
-                  context: context,
-                  name: 'Grand Buffet - Thủ Đức',
-                  address: '789 Võ Văn Ngân, TP. Thủ Đức, TP. HCM',
-                  distance: '8.1 km',
-                  isOpen: false,
-                  imageUrl: 'https://lh3.googleusercontent.com/aida-public/AB6AXuDD9tF2NIH-sPXidm8OhvkkUtYR177nH_h08DPgM2mPVSLBq_k1joHQz77kTsmoCcZOLGozo72upQLJUHJq9r32QiviexjvgDlQMz5i0NwiXC7SqQ5LHPSmJcDsAjQNLv9As15drasr0fGvn5dlFTi1vH3ydIWn0CCSlWYKXz-cuK7GOwZjf0Kbonf4VqlzKh-0gl3Gn2uHHMjMtVS8kW8jBm2R77ScJFqcsVqtLTPB1DXGlqOLoVoL-YXVcVTlc3Wshis59VYM0wVv',
-                  phone: '028 3722 8899',
-                ),
-                const SizedBox(height: 16),
-              ],
+            child: BlocBuilder<BranchesBloc, BranchesState>(
+              builder: (context, state) {
+                if (state is BranchesLoading) {
+                  return const Center(
+                    child: CircularProgressIndicator(color: Color(0xFF735C00)),
+                  );
+                } else if (state is BranchesLoaded) {
+                  // Lọc chi nhánh theo query
+                  final filteredBranches = state.branches.where((branch) {
+                    final nameMatch = branch.name.toLowerCase().contains(_searchQuery);
+                    final addressMatch = branch.address.toLowerCase().contains(_searchQuery);
+                    return nameMatch || addressMatch;
+                  }).toList();
+
+                  if (filteredBranches.isEmpty) {
+                    return const Center(
+                      child: Text(
+                        'Không tìm thấy cửa hàng nào',
+                        style: TextStyle(color: Color(0xFF747878), fontSize: 16),
+                      ),
+                    );
+                  }
+
+                  return ListView.builder(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    itemCount: filteredBranches.length,
+                    itemBuilder: (context, index) {
+                      final branch = filteredBranches[index];
+                      // Chọn ảnh tuần hoàn từ danh sách mẫu
+                      final imageUrl = _branchImages[index % _branchImages.length];
+
+                      return _buildBranchCard(
+                        context: context,
+                        name: branch.name,
+                        address: branch.address,
+                        isOpen: branch.isActive,
+                        imageUrl: imageUrl,
+                        phone: branch.phone,
+                      );
+                    },
+                  );
+                } else if (state is BranchesError) {
+                  return Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          state.message,
+                          style: const TextStyle(color: Colors.red),
+                        ),
+                        const SizedBox(height: 12),
+                        ElevatedButton(
+                          onPressed: () {
+                            context.read<BranchesBloc>().add(FetchBranches());
+                          },
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF735C00),
+                          ),
+                          child: const Text('Tải lại', style: TextStyle(color: Colors.white)),
+                        )
+                      ],
+                    ),
+                  );
+                }
+                return const SizedBox();
+              },
             ),
           ),
         ],
@@ -112,7 +185,6 @@ class BranchesScreen extends StatelessWidget {
     required BuildContext context,
     required String name,
     required String address,
-    required String distance,
     required bool isOpen,
     required String imageUrl,
     required String phone,
@@ -120,10 +192,10 @@ class BranchesScreen extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
       decoration: BoxDecoration(
-        color: Colors.white, // bg-surface-container-lowest
-        borderRadius: BorderRadius.circular(12), // rounded-xl
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: const Color(0xFFC4C7C7).withOpacity(0.3), // border-outline-variant
+          color: const Color(0xFFC4C7C7).withOpacity(0.3),
         ),
         boxShadow: [
           BoxShadow(
@@ -143,7 +215,7 @@ class BranchesScreen extends StatelessWidget {
                 borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
                 child: Image.network(
                   imageUrl,
-                  height: 192, // h-48 in HTML (192px)
+                  height: 192,
                   width: double.infinity,
                   fit: BoxFit.cover,
                   errorBuilder: (context, error, stackTrace) => Container(
@@ -161,32 +233,12 @@ class BranchesScreen extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                   decoration: BoxDecoration(
                     color: Colors.white.withOpacity(0.9),
-                    borderRadius: BorderRadius.circular(9999), // rounded-full
+                    borderRadius: BorderRadius.circular(9999),
                   ),
                   child: Text(
-                    isOpen ? 'Đang mở cửa' : 'Đóng cửa',
+                    isOpen ? 'Đang hoạt động' : 'Tạm đóng cửa',
                     style: TextStyle(
                       color: isOpen ? const Color(0xFF16A34A) : const Color(0xFFBA1A1A),
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ),
-              // Distance Chip (Top-Right)
-              Positioned(
-                top: 16,
-                right: 16,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: Colors.black.withOpacity(0.5),
-                    borderRadius: BorderRadius.circular(9999), // rounded-full
-                  ),
-                  child: Text(
-                    distance,
-                    style: const TextStyle(
-                      color: Colors.white,
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
                     ),
@@ -207,7 +259,7 @@ class BranchesScreen extends StatelessWidget {
                   style: const TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.bold,
-                    color: Color(0xFF1B1C1C), // text-on-surface
+                    color: Color(0xFF1B1C1C),
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -215,7 +267,7 @@ class BranchesScreen extends StatelessWidget {
                   address,
                   style: const TextStyle(
                     fontSize: 14,
-                    color: Color(0xFF444748), // text-on-surface-variant
+                    color: Color(0xFF444748),
                   ),
                 ),
                 const SizedBox(height: 16),

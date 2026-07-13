@@ -3,6 +3,8 @@ import '../../domain/entities/member.dart';
 import '../../domain/entities/membership_tier.dart';
 import '../../domain/entities/point_transaction.dart';
 import '../../domain/entities/voucher.dart';
+import '../../domain/entities/redeem_result.dart';
+import '../../domain/entities/member_voucher.dart';
 import '../../domain/repositories/loyalty_repository.dart';
 
 class MockLoyaltyRepository implements LoyaltyRepository {
@@ -65,6 +67,125 @@ class MockLoyaltyRepository implements LoyaltyRepository {
         validTo: DateTime.now().add(const Duration(days: 7)),
       ),
     ];
+  }
+
+  @override
+  Future<List<Voucher>> getRedeemableVouchers() async {
+    await Future.delayed(const Duration(milliseconds: 500));
+    return [
+      Voucher(
+        id: 1,
+        code: 'MATCHA50',
+        title: 'Giảm 50k cho dòng Matcha',
+        description: 'Áp dụng cho tất cả các loại đồ uống Matcha tại cửa hàng.',
+        pointCost: 100,
+        discountType: DiscountType.fixed,
+        discountValue: 50000,
+        minOrderValue: 100000,
+        validTo: DateTime.now().add(const Duration(days: 30)),
+        canRedeem: true,
+        hasEnoughPoints: true,
+        isTierEligible: true,
+      ),
+      Voucher(
+        id: 2,
+        code: 'MATCHA_CAKE',
+        title: 'Tặng 1 Mousse Matcha',
+        description: 'Áp dụng khi mua kèm 1 đồ uống size L bất kỳ.',
+        pointCost: 200,
+        discountType: DiscountType.fixed,
+        discountValue: 45000,
+        validTo: DateTime.now().add(const Duration(days: 15)),
+        canRedeem: true,
+        hasEnoughPoints: true,
+        isTierEligible: true,
+      ),
+      Voucher(
+        id: 3,
+        code: 'MATCHA_FRESH',
+        title: 'Giảm 20% cho Matcha Đá Xay',
+        description: 'Thưởng thức hương vị tươi mát từ Nhật Bản.',
+        pointCost: 500,
+        discountType: DiscountType.percent,
+        discountValue: 20,
+        maxDiscount: 50000,
+        validTo: DateTime.now().add(const Duration(days: 7)),
+        canRedeem: false,
+        hasEnoughPoints: false,
+        isTierEligible: true,
+        pointsNeededToRedeem: 50,
+      ),
+    ];
+  }
+
+  @override
+  Future<RedeemResult> redeemVoucher(int voucherId) async {
+    await Future.delayed(const Duration(milliseconds: 600));
+    return RedeemResult(
+      memberVoucherId: 101,
+      voucherCode: 'MOCK-CODE-123',
+      expiryDate: DateTime.now().add(const Duration(days: 30)),
+      remainingPoints: 350,
+    );
+  }
+
+  @override
+  Future<List<MemberVoucher>> getMyVouchers({String? status}) async {
+    await Future.delayed(const Duration(milliseconds: 500));
+    final allVouchers = [
+      MemberVoucher(
+        id: 1,
+        code: 'MATCHA50-OWNED',
+        status: 'AVAILABLE',
+        expiryDate: DateTime.now().add(const Duration(days: 10)),
+        voucher: Voucher(
+          id: 1,
+          code: 'MATCHA50',
+          title: 'Giảm 50k cho dòng Matcha',
+          description: 'Áp dụng cho tất cả các loại đồ uống Matcha tại cửa hàng.',
+          pointCost: 100,
+          discountType: DiscountType.fixed,
+          discountValue: 50000,
+          minOrderValue: 100000,
+        ),
+      ),
+      MemberVoucher(
+        id: 2,
+        code: 'MATCHA_CAKE-USED',
+        status: 'USED',
+        expiryDate: DateTime.now().subtract(const Duration(days: 2)),
+        usedAt: DateTime.now().subtract(const Duration(days: 2, hours: 4)),
+        voucher: Voucher(
+          id: 2,
+          code: 'MATCHA_CAKE',
+          title: 'Tặng 1 Mousse Matcha',
+          description: 'Áp dụng khi mua kèm 1 đồ uống size L bất kỳ.',
+          pointCost: 200,
+          discountType: DiscountType.fixed,
+          discountValue: 45000,
+        ),
+      ),
+      MemberVoucher(
+        id: 3,
+        code: 'MATCHA_FRESH-EXPIRED',
+        status: 'EXPIRED',
+        expiryDate: DateTime.now().subtract(const Duration(days: 5)),
+        voucher: Voucher(
+          id: 3,
+          code: 'MATCHA_FRESH',
+          title: 'Giảm 20% cho Matcha Đá Xay',
+          description: 'Thưởng thức hương vị tươi mát từ Nhật Bản.',
+          pointCost: 150,
+          discountType: DiscountType.percent,
+          discountValue: 20,
+          maxDiscount: 50000,
+        ),
+      ),
+    ];
+    if (status != null) {
+      return allVouchers.where((v) => v.status == status).toList();
+    }
+    return allVouchers;
   }
 
   @override

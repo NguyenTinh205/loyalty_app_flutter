@@ -13,10 +13,15 @@ class Voucher extends Equatable {
   final double? maxDiscount;
   final double minOrderValue;
   final int stockQuantity;
-  final List<String>? applicableTiers;
+  final List<Map<String, dynamic>>? applicableTiers;
   final DateTime? validFrom;
   final DateTime? validTo;
   final bool isActive;
+  final bool? isTierEligible;
+  final bool? hasEnoughPoints;
+  final bool? canRedeem;
+  final int? pointsNeededToRedeem;
+  final Map<String, dynamic>? requiredTier;
 
   const Voucher({
     required this.id,
@@ -33,6 +38,11 @@ class Voucher extends Equatable {
     this.validFrom,
     this.validTo,
     this.isActive = true,
+    this.isTierEligible,
+    this.hasEnoughPoints,
+    this.canRedeem,
+    this.pointsNeededToRedeem,
+    this.requiredTier,
   });
 
   @override
@@ -51,5 +61,11 @@ class Voucher extends Equatable {
         validFrom,
         validTo,
         isActive,
+        isTierEligible,
+        hasEnoughPoints,
+        canRedeem,
+        pointsNeededToRedeem,
+        requiredTier,
       ];
 }
+

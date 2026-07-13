@@ -9,6 +9,11 @@ import 'core/theme/app_theme.dart';
 import 'core/services/notification_service.dart';
 import 'features/auth/presentation/controller/auth_bloc.dart';
 
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'features/points/presentation/controller/points_cubit.dart';
+import 'features/points/presentation/widgets/points_listener_wrapper.dart';
+import 'core/services/deep_link_service.dart';
+
 // Handler xử lý thông báo nhận được khi ứng dụng đang ở chế độ background hoặc đã tắt
 @pragma('vm:entry-point')
 Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
@@ -18,6 +23,8 @@ Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   
+  await di.init();
+  
   // Khởi tạo kênh Notification & Firebase
   await NotificationService().initialize();
   if (!kIsWeb) {
@@ -25,8 +32,11 @@ void main() async {
   }
 
   await initializeDateFormatting('vi', null);
-  await di.init();
   di.sl<AuthBloc>().add(CheckAuthStatus());
+  
+  // Khởi tạo dịch vụ Deep Link toàn cục
+  await DeepLinkService().initialize();
+  
   runApp(const MainApp());
 }
 
@@ -41,6 +51,12 @@ class MainApp extends StatelessWidget {
       theme: AppTheme.lightTheme,
       routerConfig: AppRouter.router,
       scrollBehavior: AppScrollBehavior(),
+      builder: (context, child) {
+        return BlocProvider<PointsCubit>(
+          create: (context) => di.sl<PointsCubit>(),
+          child: PointsListenerWrapper(child: child!),
+        );
+      },
     );
   }
 }

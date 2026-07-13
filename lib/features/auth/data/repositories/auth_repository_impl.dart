@@ -35,6 +35,7 @@ class AuthRepositoryImpl implements AuthRepository {
     if (data == null) throw Exception('Data null from server');
 
     if (data.accessToken != null) {
+      print("ACCESS_TOKEN KHÁCH HÀNG (VERIFY OTP ĐĂNG NHẬP THÀNH CÔNG): ${data.accessToken}");
       await tokenStorage.saveTokens(
         access: data.accessToken!,
         refresh: data.refreshToken ?? '',
@@ -71,6 +72,7 @@ class AuthRepositoryImpl implements AuthRepository {
     }
 
     if (response.data?.accessToken != null) {
+      print("ACCESS_TOKEN KHÁCH HÀNG (ĐĂNG KÝ MỚI THÀNH CÔNG): ${response.data!.accessToken}");
       await tokenStorage.saveTokens(
         access: response.data!.accessToken!,
         refresh: response.data!.refreshToken ?? '',
@@ -97,10 +99,17 @@ class AuthRepositoryImpl implements AuthRepository {
     }
 
     final cleanDio = Dio(BaseOptions(
-      baseUrl: 'https://api-datn-3a5s.onrender.com',
+      baseUrl: 'https://nonoily-overinfluential-deegan.ngrok-free.dev',
+      //https://api-datn-3a5s.onrender.com
+      //https://nonoily-overinfluential-deegan.ngrok-free.dev
       connectTimeout: const Duration(seconds: 30),
       receiveTimeout: const Duration(seconds: 30),
       contentType: 'application/json',
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+        'ngrok-skip-browser-warning': 'true',
+      },
     ));
 
     try {

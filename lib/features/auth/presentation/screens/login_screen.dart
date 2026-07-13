@@ -3,11 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/services/notification_service.dart';
+import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_text_styles.dart';
 import '../controller/auth_bloc.dart';
-import '../widgets/social_auth_button.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -49,16 +49,15 @@ class _LoginScreenState extends State<LoginScreen> {
                     Expanded(
                       child: Text(
                         state.errorMessage!,
-                        style: const TextStyle(
+                        style: AppTextStyles.bodyM.copyWith(
                           color: Colors.white,
-                          fontSize: 14,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
                     ),
                   ],
                 ),
-                backgroundColor: const Color(0xFFD32F2F),
+                backgroundColor: AppColors.error,
                 behavior: SnackBarBehavior.floating,
                 elevation: 4,
                 shape: RoundedRectangleBorder(
@@ -74,7 +73,7 @@ class _LoginScreenState extends State<LoginScreen> {
           }
         },
         child: Scaffold(
-          backgroundColor: const Color(0xFFFAF9FF),
+          backgroundColor: AppColors.background,
           body: SafeArea(
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(24),
@@ -82,88 +81,60 @@ class _LoginScreenState extends State<LoginScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const SizedBox(height: 40),
-                  const Text(
+                  Text(
                     'TiVi Buffet',
-                    style: TextStyle(
-                      color: Color(0xFF735C00),
-                      fontSize: 32,
+                    style: AppTextStyles.h1.copyWith(
+                      color: AppColors.gold,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
                   const SizedBox(height: 12),
-                  const Text(
+                  Text(
                     'Đăng nhập hoặc Đăng ký',
-                    style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+                    style: AppTextStyles.h2.copyWith(fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 8),
-                  const Text(
+                  Text(
                     'Bắt đầu hành trình ẩm thực của bạn ngay hôm nay.',
-                    style: TextStyle(color: Colors.grey, fontSize: 16),
+                    style: AppTextStyles.bodyM.copyWith(color: AppColors.textSecondary),
                   ),
-                  const SizedBox(height: 48),
+                  const SizedBox(height: 32),
 
-                  SocialAuthButton(
-                    label: 'Tiếp tục với Google',
-                    icon: const FaIcon(
-                      FontAwesomeIcons.google,
-                      color: Colors.red,
-                      size: 24,
-                    ),
-                    onPressed: () {
-                      // Kích hoạt luồng đăng nhập Google của bạn tại đây
-                      context.read<AuthBloc>().add(GoogleLoginRequested());
-                    },
-                  ),
-                  const SizedBox(height: 24),
-
-                  Row(
-                    children: const [
-                      Expanded(child: Divider()),
-                      Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 16),
-                        child: Text(
-                          'hoặc',
-                          style: TextStyle(color: Colors.grey),
-                        ),
-                      ),
-                      Expanded(child: Divider()),
-                    ],
-                  ),
-                  const SizedBox(height: 24),
-
-                  const Text(
+                  Text(
                     'Số điện thoại',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                    style: AppTextStyles.bodyM.copyWith(fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 8),
-                  TextField(
+                   TextField(
                     controller: _phoneController,
                     keyboardType: TextInputType.phone,
+                    style: AppTextStyles.bodyM,
                     decoration: InputDecoration(
                       hintText: 'Nhập số điện thoại (VD: +84...)',
+                      hintStyle: AppTextStyles.bodyM.copyWith(color: AppColors.grey400),
                       prefixIcon: const Icon(
                         Icons.phone_outlined,
-                        color: Color(0xFF735C00),
+                        color: AppColors.gold,
                       ),
                       filled: true,
-                      fillColor: Colors.white,
+                      fillColor: AppColors.surface,
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide(
-                          color: Colors.black.withValues(alpha: 0.05),
+                        borderSide: const BorderSide(
+                          color: AppColors.grey200,
                         ),
                       ),
                       enabledBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide(
-                          color: Colors.black.withValues(alpha: 0.05),
+                        borderSide: const BorderSide(
+                          color: AppColors.grey200,
                         ),
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
                         borderSide: const BorderSide(
-                          color: Color(0xFF735C00),
-                          width: 2,
+                          color: AppColors.gold,
+                          width: 1.5,
                         ),
                       ),
                     ),
@@ -179,14 +150,28 @@ class _LoginScreenState extends State<LoginScreen> {
                           onPressed: state.isLoading
                               ? null
                               : () {
-                                  if (_phoneController.text.isNotEmpty) {
+                                  String phone = _phoneController.text.trim();
+                                  if (phone.isNotEmpty) {
+                                    if (phone.startsWith('0')) {
+                                      phone = '+84${phone.substring(1)}';
+                                      _phoneController.text = phone;
+                                    } else if (phone.startsWith('84') && !phone.startsWith('+')) {
+                                      phone = '+$phone';
+                                      _phoneController.text = phone;
+                                    } else if (!phone.startsWith('+')) {
+                                      phone = '+84$phone';
+                                      _phoneController.text = phone;
+                                    }
                                     context.read<AuthBloc>().add(
-                                      SendOtpRequested(_phoneController.text),
+                                      SendOtpRequested(phone),
                                     );
                                   }
                                 },
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF735C00),
+                            backgroundColor: AppColors.gold.withOpacity(0.08),
+                            foregroundColor: AppColors.gold,
+                            elevation: 0,
+                            side: const BorderSide(color: AppColors.gold, width: 1.5),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(12),
                             ),
@@ -198,16 +183,13 @@ class _LoginScreenState extends State<LoginScreen> {
                                   child: CircularProgressIndicator(
                                     strokeWidth: 2,
                                     valueColor: AlwaysStoppedAnimation(
-                                      Colors.white,
+                                      AppColors.gold,
                                     ),
                                   ),
                                 )
-                              : const Text(
+                              : Text(
                                   'TIẾP TỤC',
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.bold,
-                                  ),
+                                  style: AppTextStyles.button.copyWith(fontSize: 16, color: AppColors.gold),
                                 ),
                         ),
                       );
@@ -222,9 +204,9 @@ class _LoginScreenState extends State<LoginScreen> {
                         return Center(
                           child: Column(
                             children: [
-                              const Text(
+                              Text(
                                 'Đăng nhập nhanh',
-                                style: TextStyle(color: Colors.grey),
+                                style: AppTextStyles.bodyS.copyWith(color: AppColors.textSecondary),
                               ),
                               const SizedBox(height: 16),
                               IconButton(
@@ -236,7 +218,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 icon: const Icon(
                                   Icons.fingerprint,
                                   size: 60,
-                                  color: Color(0xFF735C00),
+                                  color: AppColors.gold,
                                 ),
                               ),
                             ],

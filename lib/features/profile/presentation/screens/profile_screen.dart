@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:barcode_widget/barcode_widget.dart';
 import 'package:intl/intl.dart';
+import '../../../../core/theme/app_colors.dart';
 import '../../../../core/di/injection.dart';
 import '../../../auth/presentation/controller/auth_bloc.dart';
 import '../controller/profile_bloc.dart';
@@ -226,6 +227,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       // Loyalty Details Card
                       _buildSectionTitle("Thẻ thành viên của tôi"),
                       _buildLoyaltyCard(state.member),
+                      const SizedBox(height: 24),
+
+                      // Utilities Section
+                      _buildSectionTitle("Tiện ích của tôi"),
+                      _buildUtilityCard(context),
                       const SizedBox(height: 24),
                     ],
                   ),
@@ -558,13 +564,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Widget _buildLoyaltyCard(Member member) {
+    final isMaxTier = member.tier?.tierName.toLowerCase().contains('diamond') == true ||
+        member.tier?.tierName.toLowerCase().contains('kim cương') == true ||
+        member.progress?.nextTierName.isEmpty == true;
+
     final currentPoints = member.progress?.current ?? member.currentPoints;
     final nextTierPoints =
         member.progress?.target ?? member.tier?.minPoints ?? 1000;
-    final progressVal = member.progress != null
-        ? (member.progress!.percentage / 100.0)
-        : (member.totalAccumulatedPoints /
-              (nextTierPoints == 0 ? 1 : nextTierPoints));
+    final progressVal = isMaxTier
+        ? 1.0
+        : (member.progress != null
+            ? (member.progress!.percentage / 100.0)
+            : (member.totalAccumulatedPoints /
+                  (nextTierPoints == 0 ? 1 : nextTierPoints)));
 
     final tierColor = _parseHexColor(
       member.tier?.colorCode,
@@ -683,9 +695,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
               ),
               Text(
-                member.progress != null
-                    ? "Mục tiêu: $nextTierPoints điểm"
-                    : "Tích lũy: ${member.totalAccumulatedPoints} điểm",
+                isMaxTier
+                    ? "Tổng tích lũy: ${member.totalAccumulatedPoints} điểm"
+                    : (member.progress != null
+                        ? "Mục tiêu: $nextTierPoints điểm"
+                        : "Tích lũy: ${member.totalAccumulatedPoints} điểm"),
                 style: TextStyle(
                   color: Colors.white.withOpacity(0.6),
                   fontSize: 12,
@@ -707,9 +721,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
           const SizedBox(height: 12),
           Text(
-            member.progress != null
-                ? "Tiến trình thăng hạng: Lên hạng ${member.progress!.nextTierName} khi đạt $nextTierPoints điểm."
-                : "Quyền lợi hạng: ${member.tier?.benefits ?? 'Tích lũy điểm để thăng hạng và nhận ưu đãi đặc quyền.'}",
+            isMaxTier
+                ? "Bạn đã đạt cấp bậc cao nhất (DIAMOND). Xin chúc mừng bạn đã sở hữu mọi đặc quyền cao cấp nhất!"
+                : (member.progress != null
+                    ? "Tiến trình thăng hạng: Lên hạng ${member.progress!.nextTierName} khi đạt $nextTierPoints điểm."
+                    : "Quyền lợi hạng: ${member.tier?.benefits ?? 'Tích lũy điểm để thăng hạng và nhận ưu đãi đặc quyền.'}"),
             style: const TextStyle(
               color: Colors.white70,
               fontSize: 13,
@@ -717,6 +733,46 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildUtilityCard(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE4E2E2)),
+      ),
+      child: ListTile(
+        leading: Container(
+          padding: const EdgeInsets.all(8),
+          decoration: const BoxDecoration(
+            color: AppColors.accent,
+            shape: BoxShape.circle,
+          ),
+          child: const Icon(
+            Icons.event_note_rounded,
+            color: AppColors.gold,
+            size: 20,
+          ),
+        ),
+        title: const Text(
+          'Lịch sử đặt bàn',
+          style: TextStyle(
+            fontWeight: FontWeight.bold,
+            fontSize: 15,
+            color: AppColors.textPrimary,
+          ),
+        ),
+        trailing: const Icon(
+          Icons.arrow_forward_ios_rounded,
+          color: AppColors.textSecondary,
+          size: 16,
+        ),
+        onTap: () {
+          context.push('/booking-history');
+        },
       ),
     );
   }

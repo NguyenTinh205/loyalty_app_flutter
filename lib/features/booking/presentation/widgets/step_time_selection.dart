@@ -3,6 +3,9 @@ import 'package:intl/intl.dart';
 import 'booking_data.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
+import '../../../../core/di/injection.dart';
+import '../../../branches/domain/repositories/branch_repository.dart';
+import '../../../branches/data/models/branch_model.dart';
 
 class StepTimeSelection extends StatefulWidget {
   final BookingData bookingData;
@@ -23,6 +26,11 @@ class StepTimeSelection extends StatefulWidget {
 class _StepTimeSelectionState extends State<StepTimeSelection> {
   late List<DateTime> _dates;
   final ScrollController _scrollController = ScrollController();
+  late TextEditingController _noteController;
+
+  List<BranchModel> _branches = [];
+  bool _isLoadingBranches = true;
+  String? _branchError;
 
   // Pre-configured time slots
   final List<String> _morningSlots = ['10:30', '11:00', '11:30', '12:00', '12:30', '13:00'];
@@ -31,21 +39,46 @@ class _StepTimeSelectionState extends State<StepTimeSelection> {
   @override
   void initState() {
     super.initState();
+    _noteController = TextEditingController(text: widget.bookingData.specialRequests);
     // Generate dates: 14 days starting from today
     final today = DateTime.now();
     _dates = List.generate(14, (index) => today.add(Duration(days: index)));
+    _loadBranches();
+  }
+
+  Future<void> _loadBranches() async {
+    try {
+      final branches = await sl<BranchRepository>().getBranches();
+      if (mounted) {
+        setState(() {
+          _branches = branches;
+          _isLoadingBranches = false;
+        });
+        if (widget.bookingData.branch == null && branches.isNotEmpty) {
+          widget.onDataChanged(widget.bookingData.copyWith(branch: branches.first));
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _branchError = 'Không thể tải danh sách chi nhánh';
+          _isLoadingBranches = false;
+        });
+      }
+    }
   }
 
   @override
   void dispose() {
     _scrollController.dispose();
+    _noteController.dispose();
     super.dispose();
   }
 
   void _showBranchBottomSheet(BuildContext context) {
     showModalBottomSheet(
       context: context,
-      backgroundColor: const Color(0xFFFBF9F8),
+      backgroundColor: AppColors.background,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -61,64 +94,65 @@ class _StepTimeSelectionState extends State<StepTimeSelection> {
                 style: AppTextStyles.h2.copyWith(color: const Color(0xFF000000)),
               ),
               const SizedBox(height: 16),
-              Expanded(
-                child: ListView.builder(
-                  shrinkWrap: true,
-                  itemCount: mockBranches.length,
-                  itemBuilder: (context, index) {
-                    final branch = mockBranches[index];
-                    final isSelected = branch.name == widget.bookingData.branch.name;
+              if (_isLoadingBranches)
+                const Center(child: Padding(
+                  padding: EdgeInsets.all(24.0),
+                  child: CircularProgressIndicator(color: AppColors.gold),
+                ))
+              else if (_branchError != null)
+                Center(child: Padding(
+                  padding: const EdgeInsets.all(24.0),
+                  child: Text(_branchError!, style: const TextStyle(color: Colors.red)),
+                ))
+              else
+                Expanded(
+                  child: ListView.builder(
+                    shrinkWrap: true,
+                    itemCount: _branches.length,
+                    itemBuilder: (context, index) {
+                      final branch = _branches[index];
+                      final isSelected = branch.name == widget.bookingData.branch?.name;
 
-                    return Card(
-                      margin: const EdgeInsets.only(bottom: 12),
-                      color: isSelected ? const Color(0xFFFED65B).withOpacity(0.08) : Colors.white,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                        side: BorderSide(
-                          color: isSelected ? const Color(0xFF735C00) : const Color(0xFFE4E2E2),
-                          width: 1.5,
+                      return Card(
+                        margin: const EdgeInsets.only(bottom: 12),
+                        color: isSelected ? AppColors.goldLight.withOpacity(0.15) : Colors.white,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          side: BorderSide(
+                            color: isSelected ? AppColors.gold : const Color(0xFFE4E2E2),
+                            width: 1.5,
+                          ),
                         ),
-                      ),
-                      child: ListTile(
-                        contentPadding: const EdgeInsets.all(12),
-                        leading: ClipRRect(
-                          borderRadius: BorderRadius.circular(8),
-                          child: Image.network(
-                            branch.imageUrl,
-                            width: 60,
-                            height: 60,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) => Container(
-                              width: 60,
-                              height: 60,
-                              color: Colors.grey[200],
-                              child: const Icon(Icons.store, color: Color(0xFF735C00)),
+                        child: ListTile(
+                          contentPadding: const EdgeInsets.all(12),
+                          leading: const Icon(
+                            Icons.store_mall_directory_rounded,
+                            color: AppColors.gold,
+                            size: 32,
+                          ),
+                          title: Text(
+                            branch.name,
+                            style: AppTextStyles.bodyL.copyWith(
+                              fontWeight: FontWeight.bold,
+                              color: isSelected ? AppColors.gold : AppColors.textPrimary,
                             ),
                           ),
-                        ),
-                        title: Text(
-                          branch.name,
-                          style: AppTextStyles.bodyL.copyWith(
-                            fontWeight: FontWeight.bold,
-                            color: isSelected ? const Color(0xFF735C00) : AppColors.textPrimary,
+                          subtitle: Text(
+                            branch.address,
+                            style: AppTextStyles.bodyS,
                           ),
+                          onTap: () {
+                            widget.onDataChanged(
+                              widget.bookingData.copyWith(branch: branch),
+                            );
+                            Navigator.pop(context);
+                          },
                         ),
-                        subtitle: Text(
-                          branch.address,
-                          style: AppTextStyles.bodyS,
-                        ),
-                        onTap: () {
-                          widget.onDataChanged(
-                            widget.bookingData.copyWith(branch: branch),
-                          );
-                          Navigator.pop(context);
-                        },
-                      ),
-                    );
-                  },
+                      );
+                    },
+                  ),
                 ),
-              ),
             ],
           ),
         );
@@ -168,10 +202,12 @@ class _StepTimeSelectionState extends State<StepTimeSelection> {
                 GestureDetector(
                   onTap: () => _showBranchBottomSheet(context),
                   child: Container(
-                    height: 160,
+                    padding: const EdgeInsets.all(16),
                     width: double.infinity,
                     decoration: BoxDecoration(
+                      color: AppColors.accent, // Đồng bộ màu vàng nhạt/kem
                       borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: AppColors.goldLight, width: 1.5),
                       boxShadow: [
                         BoxShadow(
                           color: Colors.black.withOpacity(0.04),
@@ -180,107 +216,64 @@ class _StepTimeSelectionState extends State<StepTimeSelection> {
                         ),
                       ],
                     ),
-                    child: Stack(
+                    child: Row(
                       children: [
-                        // Image banner
-                        Positioned.fill(
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(16),
-                            child: Image.network(
-                              booking.branch.imageUrl,
-                              fit: BoxFit.cover,
-                              errorBuilder: (_, __, ___) => Container(
-                                color: const Color(0xFFF5F3F3),
-                                child: const Icon(
-                                  Icons.restaurant,
-                                  size: 48,
-                                  color: Color(0xFF735C00),
-                                ),
-                              ),
-                            ),
+                        Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: AppColors.gold.withOpacity(0.15),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.storefront_rounded,
+                            color: AppColors.gold,
+                            size: 28,
                           ),
                         ),
-                        // Dark overlay
-                        Positioned.fill(
-                          child: Container(
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(16),
-                              gradient: LinearGradient(
-                                colors: [
-                                  Colors.black.withOpacity(0.8),
-                                  Colors.transparent,
-                                ],
-                                begin: Alignment.bottomCenter,
-                                end: Alignment.topCenter,
-                              ),
-                            ),
-                          ),
-                        ),
-                        // Text Labels
-                        Positioned(
-                          left: 16,
-                          bottom: 16,
-                          right: 16,
+                        const SizedBox(width: 14),
+                        Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               const Text(
-                                'GRAND BUFFET',
+                                'CHI NHÁNH ĐÃ CHỌN',
                                 style: TextStyle(
-                                  fontSize: 12,
-                                  color: Color(0xFFFED65B),
+                                  fontSize: 10,
+                                  color: AppColors.gold,
                                   fontWeight: FontWeight.w800,
-                                  letterSpacing: 1.5,
+                                  letterSpacing: 1.0,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                booking.branch?.name ?? 'Bấm để chọn chi nhánh',
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                  color: AppColors.textPrimary,
                                 ),
                               ),
                               const SizedBox(height: 2),
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      booking.branch.name,
-                                      style: AppTextStyles.h3.copyWith(
-                                        color: Colors.white,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                                  ),
-                                  const Icon(
-                                    Icons.arrow_drop_down_circle_outlined,
-                                    color: Colors.white70,
-                                  ),
-                                ],
+                              Text(
+                                booking.branch?.address ?? 'Vui lòng chọn một cơ sở gần bạn nhất',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: AppColors.textSecondary,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                               ),
                             ],
                           ),
                         ),
+                        const SizedBox(width: 8),
+                        const Icon(
+                          Icons.arrow_forward_ios_rounded,
+                          color: AppColors.textSecondary,
+                          size: 16,
+                        ),
                       ],
                     ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                
-                // Branch Address Subtitle
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4.0),
-                  child: Row(
-                    children: [
-                      const Icon(
-                        Icons.location_on_rounded,
-                        color: Color(0xFF735C00),
-                        size: 16,
-                      ),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          booking.branch.address,
-                          style: AppTextStyles.bodyS.copyWith(
-                            color: AppColors.textSecondary,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ),
-                    ],
                   ),
                 ),
                 const SizedBox(height: 24),
@@ -301,7 +294,7 @@ class _StepTimeSelectionState extends State<StepTimeSelection> {
                       DateFormat('MMMM, yyyy', 'vi').format(booking.date),
                       style: AppTextStyles.bodyS.copyWith(
                         fontWeight: FontWeight.bold,
-                        color: const Color(0xFF735C00),
+                        color: AppColors.gold,
                       ),
                     ),
                   ],
@@ -329,21 +322,14 @@ class _StepTimeSelectionState extends State<StepTimeSelection> {
                           width: 64,
                           margin: const EdgeInsets.only(right: 10, bottom: 4),
                           decoration: BoxDecoration(
-                            color: isSelected ? const Color(0xFF000000) : Colors.white,
+                            color: isSelected
+                                ? AppColors.goldLight.withOpacity(0.15)
+                                : Colors.white,
                             borderRadius: BorderRadius.circular(16),
                             border: Border.all(
-                              color: isSelected ? Colors.transparent : const Color(0xFFE4E2E2),
-                              width: 1.5,
+                              color: isSelected ? AppColors.gold : const Color(0xFFE4E2E2),
+                              width: isSelected ? 2 : 1.5,
                             ),
-                            boxShadow: isSelected
-                                ? [
-                                    BoxShadow(
-                                      color: const Color(0xFF000000).withOpacity(0.15),
-                                      blurRadius: 8,
-                                      offset: const Offset(0, 4),
-                                    )
-                                  ]
-                                : null,
                           ),
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
@@ -354,7 +340,7 @@ class _StepTimeSelectionState extends State<StepTimeSelection> {
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
                                   color: isSelected
-                                      ? Colors.white.withOpacity(0.8)
+                                      ? AppColors.gold
                                       : (isWeekend ? AppColors.error : AppColors.textSecondary),
                                 ),
                               ),
@@ -364,7 +350,7 @@ class _StepTimeSelectionState extends State<StepTimeSelection> {
                                 style: TextStyle(
                                   fontSize: 20,
                                   fontWeight: FontWeight.bold,
-                                  color: isSelected ? Colors.white : AppColors.textPrimary,
+                                  color: isSelected ? AppColors.gold : AppColors.textPrimary,
                                 ),
                               ),
                             ],
@@ -502,16 +488,16 @@ class _StepTimeSelectionState extends State<StepTimeSelection> {
                       child: Container(
                         decoration: BoxDecoration(
                           color: isDisabled
-                              ? const Color(0xFFF5F3F3)
+                              ? AppColors.grey100
                               : (isSelected
-                                  ? const Color(0xFFFED65B).withOpacity(0.1)
+                                  ? AppColors.goldLight.withOpacity(0.15)
                                   : Colors.white),
                           borderRadius: BorderRadius.circular(10),
                           border: Border.all(
                             color: isDisabled
                                 ? Colors.transparent
                                 : (isSelected
-                                    ? const Color(0xFF735C00)
+                                    ? AppColors.gold
                                     : const Color(0xFFE4E2E2)),
                             width: isSelected ? 2 : 1,
                           ),
@@ -524,7 +510,7 @@ class _StepTimeSelectionState extends State<StepTimeSelection> {
                             fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
                             color: isDisabled
                                 ? Colors.grey[400]
-                                : (isSelected ? const Color(0xFF735C00) : AppColors.textPrimary),
+                                : (isSelected ? AppColors.gold : AppColors.textPrimary),
                             decoration: isDisabled ? TextDecoration.lineThrough : null,
                           ),
                         ),
@@ -536,7 +522,7 @@ class _StepTimeSelectionState extends State<StepTimeSelection> {
 
                 // 4. Guest Count Section
                 Text(
-                  'SỐ LƯỢNG KHÁCH',
+                  'SỐ LƯỢNG KHÁCH DỰ KIẾN',
                   style: AppTextStyles.bodyS.copyWith(
                     fontWeight: FontWeight.bold,
                     color: AppColors.textSecondary,
@@ -545,7 +531,7 @@ class _StepTimeSelectionState extends State<StepTimeSelection> {
                 ),
                 const SizedBox(height: 12),
                 
-                // Adult Counter card
+                // Guest Counter card (Người lớn)
                 Container(
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
@@ -555,7 +541,7 @@ class _StepTimeSelectionState extends State<StepTimeSelection> {
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.person, color: Color(0xFF735C00)),
+                      const Icon(Icons.person_rounded, color: AppColors.gold),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Column(
@@ -585,12 +571,30 @@ class _StepTimeSelectionState extends State<StepTimeSelection> {
                             icon: const Icon(Icons.remove_circle_outline),
                             color: const Color(0xFF000000),
                           ),
-                          SizedBox(
-                            width: 32,
-                            child: Text(
-                              booking.adultCount.toString().padLeft(2, '0'),
-                              textAlign: TextAlign.center,
-                              style: AppTextStyles.bodyL.copyWith(fontWeight: FontWeight.bold),
+                          GestureDetector(
+                            onTap: () {
+                              _showNumberInputDialog(
+                                context: context,
+                                title: 'Số lượng người lớn',
+                                initialValue: booking.adultCount,
+                                minValue: 1,
+                                maxValue: 20,
+                                onConfirm: (val) {
+                                  widget.onDataChanged(booking.copyWith(adultCount: val));
+                                },
+                              );
+                            },
+                            child: Container(
+                              width: 32,
+                              color: Colors.transparent,
+                              child: Text(
+                                booking.adultCount.toString().padLeft(2, '0'),
+                                textAlign: TextAlign.center,
+                                style: AppTextStyles.bodyL.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                  color: const Color(0xFF1A1A1A),
+                                ),
+                              ),
                             ),
                           ),
                           IconButton(
@@ -610,8 +614,8 @@ class _StepTimeSelectionState extends State<StepTimeSelection> {
                   ),
                 ),
                 const SizedBox(height: 10),
-
-                // Child Counter card
+                
+                // Guest Counter card (Trẻ em)
                 Container(
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
@@ -621,7 +625,7 @@ class _StepTimeSelectionState extends State<StepTimeSelection> {
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.child_care, color: Color(0xFF735C00)),
+                      const Icon(Icons.child_care_rounded, color: AppColors.gold),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Column(
@@ -651,12 +655,30 @@ class _StepTimeSelectionState extends State<StepTimeSelection> {
                             icon: const Icon(Icons.remove_circle_outline),
                             color: const Color(0xFF000000),
                           ),
-                          SizedBox(
-                            width: 32,
-                            child: Text(
-                              booking.childCount.toString().padLeft(2, '0'),
-                              textAlign: TextAlign.center,
-                              style: AppTextStyles.bodyL.copyWith(fontWeight: FontWeight.bold),
+                          GestureDetector(
+                            onTap: () {
+                              _showNumberInputDialog(
+                                context: context,
+                                title: 'Số lượng trẻ em',
+                                initialValue: booking.childCount,
+                                minValue: 0,
+                                maxValue: 10,
+                                onConfirm: (val) {
+                                  widget.onDataChanged(booking.copyWith(childCount: val));
+                                },
+                              );
+                            },
+                            child: Container(
+                              width: 32,
+                              color: Colors.transparent,
+                              child: Text(
+                                booking.childCount.toString().padLeft(2, '0'),
+                                textAlign: TextAlign.center,
+                                style: AppTextStyles.bodyL.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                  color: const Color(0xFF1A1A1A),
+                                ),
+                              ),
                             ),
                           ),
                           IconButton(
@@ -675,24 +697,40 @@ class _StepTimeSelectionState extends State<StepTimeSelection> {
                     ],
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 24),
 
-                // Suggestion chip
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFED65B).withOpacity(0.12),
-                      borderRadius: BorderRadius.circular(20),
+                // 5. Special Requests / Note Section
+                Text(
+                  'GHI CHÚ / YÊU CẦU ĐẶC BIỆT',
+                  style: AppTextStyles.bodyS.copyWith(
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.textSecondary,
+                    letterSpacing: 1.0,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                
+                Container(
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: const Color(0xFFE4E2E2)),
+                  ),
+                  child: TextField(
+                    maxLines: 3,
+                    maxLength: 150,
+                    controller: _noteController,
+                    onChanged: (val) {
+                      widget.onDataChanged(booking.copyWith(specialRequests: val));
+                    },
+                    decoration: InputDecoration(
+                      hintText: 'Ví dụ: Bàn gần cửa sổ, không hút thuốc, có trẻ sơ sinh cần ghế ăn dặm...',
+                      hintStyle: AppTextStyles.bodyS.copyWith(color: AppColors.grey500),
+                      contentPadding: const EdgeInsets.all(16),
+                      border: InputBorder.none,
+                      counterStyle: AppTextStyles.caption.copyWith(color: AppColors.grey500),
                     ),
-                    child: Text(
-                      'Khuyến nghị: Bàn Vip trung tâm',
-                      style: AppTextStyles.caption.copyWith(
-                        color: const Color(0xFF745C00),
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
+                    style: AppTextStyles.bodyM.copyWith(color: AppColors.textPrimary),
                   ),
                 ),
                 const SizedBox(height: 20),
@@ -728,7 +766,7 @@ class _StepTimeSelectionState extends State<StepTimeSelection> {
                         '${DateFormat('dd/MM', 'vi').format(booking.date)} - ${booking.timeSlot}',
                         style: AppTextStyles.bodyL.copyWith(
                           fontWeight: FontWeight.bold,
-                          color: const Color(0xFF000000),
+                          color: AppColors.textPrimary,
                         ),
                       ),
                     ],
@@ -740,7 +778,7 @@ class _StepTimeSelectionState extends State<StepTimeSelection> {
                   child: ElevatedButton(
                     onPressed: widget.onNext,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF000000),
+                      backgroundColor: const Color(0xFF1A1A1A),
                       foregroundColor: Colors.white,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
@@ -766,6 +804,80 @@ class _StepTimeSelectionState extends State<StepTimeSelection> {
           ),
         ),
       ],
+    );
+  }
+
+  void _showNumberInputDialog({
+    required BuildContext context,
+    required String title,
+    required int initialValue,
+    required int minValue,
+    required int maxValue,
+    required ValueChanged<int> onConfirm,
+  }) {
+    final controller = TextEditingController(text: initialValue.toString());
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Text(title, style: AppTextStyles.h3.copyWith(color: AppColors.textPrimary)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Nhập số lượng từ $minValue đến $maxValue:', style: AppTextStyles.caption),
+            const SizedBox(height: 8),
+            TextField(
+              controller: controller,
+              keyboardType: TextInputType.number,
+              autofocus: true,
+              cursorColor: const Color(0xFF1A1A1A),
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: Color(0xFF1A1A1A)),
+              decoration: InputDecoration(
+                filled: true,
+                fillColor: const Color(0xFFFBF9F8),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(color: Color(0xFF1A1A1A), width: 2),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(color: Color(0xFFE4E2E2)),
+                ),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Hủy', style: TextStyle(color: Colors.grey)),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              final val = int.tryParse(controller.text);
+              if (val != null && val >= minValue && val <= maxValue) {
+                onConfirm(val);
+                Navigator.pop(context);
+              } else {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text('Vui lòng nhập số hợp lệ từ $minValue đến $maxValue'),
+                    backgroundColor: AppColors.error,
+                  ),
+                );
+              }
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF1A1A1A),
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            ),
+            child: const Text('Đồng ý'),
+          ),
+        ],
+      ),
     );
   }
 }

@@ -12,7 +12,7 @@ class AuthInterceptor extends Interceptor {
   @override
   void onRequest(RequestOptions options, RequestInterceptorHandler handler) async {
     // Lấy access_token đính kèm vào mọi request ngoại trừ các API auth (như login, sendOtp)
-    final accessToken = await _sharedPrefs.getAccessToken();
+    final accessToken = _sharedPrefs.getAccessToken();
     if (accessToken != null && !options.path.contains('/auth/')) {
       options.headers['Authorization'] = 'Bearer $accessToken';
     }

@@ -6,19 +6,26 @@ import '../../features/home/presentation/screens/home_screen.dart';
 import '../../features/main/presentation/screens/main_screen.dart';
 import '../../features/profile/presentation/screens/profile_screen.dart';
 import '../../features/rewards/presentation/screens/rewards_screen.dart';
+import '../../features/rewards/presentation/screens/invoice_checkout_screen.dart';
 import '../../features/booking/presentation/screens/booking_screen.dart';
+import '../../features/booking/presentation/screens/booking_history_screen.dart';
+import '../../features/home/presentation/screens/qr_scanner_screen.dart';
 import '../../features/branches/presentation/screens/branches_screen.dart';
 import '../../features/more/presentation/screens/more_screen.dart';
 import '../../features/auth/presentation/screens/otp_screen.dart';
 import '../../features/auth/presentation/screens/complete_registration_screen.dart';
 import '../../features/notifications/presentation/screens/notify_screen.dart';
-import '../../features/search/presentation/screens/search_screen.dart';
 
 import 'dart:async';
+import '../network/alice_provider.dart';
 import '../../features/auth/presentation/controller/auth_bloc.dart';
 import '../../core/di/injection.dart';
 
-final GlobalKey<NavigatorState> _rootNavigatorKey = GlobalKey<NavigatorState>();
+final GlobalKey<NavigatorState> rootNavigatorKey = () {
+  final key = GlobalKey<NavigatorState>();
+  alice.setNavigatorKey(key);
+  return key;
+}();
 final GlobalKey<NavigatorState> _shellNavigatorKey = GlobalKey<NavigatorState>();
 
 class GoRouterRefreshStream extends ChangeNotifier {
@@ -39,7 +46,7 @@ class GoRouterRefreshStream extends ChangeNotifier {
 class AppRouter {
   static final router = GoRouter(
     initialLocation: '/home',
-    navigatorKey: _rootNavigatorKey,
+    navigatorKey: rootNavigatorKey,
     refreshListenable: GoRouterRefreshStream(sl<AuthBloc>().stream),
     redirect: (context, state) {
       final authBloc = sl<AuthBloc>();
@@ -77,6 +84,17 @@ class AppRouter {
           return CompleteRegistrationScreen(registrationToken: token);
         },
       ),
+      GoRoute(
+        path: '/scan-qr',
+        builder: (context, state) => const QRScannerScreen(),
+      ),
+      GoRoute(
+        path: '/invoice-checkout',
+        builder: (context, state) {
+          final token = state.extra as String? ?? '';
+          return InvoiceCheckoutScreen(token: token);
+        },
+      ),
       ShellRoute(
         navigatorKey: _shellNavigatorKey,
         builder: (context, state, child) {
@@ -112,12 +130,12 @@ class AppRouter {
             builder: (context, state) => const MoreScreen(),
           ),
           GoRoute(
-            path: '/notifications',
-            builder: (context, state) => const NotifyScreen(),
+            path: '/booking-history',
+            builder: (context, state) => const BookingHistoryScreen(),
           ),
           GoRoute(
-            path: '/search',
-            builder: (context, state) => const SearchScreen(),
+            path: '/notifications',
+            builder: (context, state) => const NotifyScreen(),
           ),
         ],
       ),

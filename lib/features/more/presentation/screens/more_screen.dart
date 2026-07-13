@@ -49,6 +49,16 @@ class MoreScreen extends StatelessWidget {
                   onTap: () => context.push('/history'),
                 ),
                 _buildTile(
+                  Icons.event_note_rounded,
+                  "Lịch sử đặt bàn",
+                  onTap: () => context.push('/booking-history'),
+                ),
+                _buildTile(
+                  Icons.storefront_rounded,
+                  "Hệ thống cửa hàng",
+                  onTap: () => context.push('/branches'),
+                ),
+                _buildTile(
                   Icons.credit_card,
                   "Phương thức thanh toán",
                   onTap: () => _showPaymentMethodsBottomSheet(context),

@@ -4,7 +4,7 @@ import 'booking_data.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
 
-class StepConfirmation extends StatefulWidget {
+class StepConfirmation extends StatelessWidget {
   final BookingData bookingData;
   final ValueChanged<BookingData> onDataChanged;
   final VoidCallback onConfirm;
@@ -17,186 +17,157 @@ class StepConfirmation extends StatefulWidget {
   });
 
   @override
-  State<StepConfirmation> createState() => _StepConfirmationState();
-}
-
-class _StepConfirmationState extends State<StepConfirmation> {
-  final _formKey = GlobalKey<FormState>();
-  bool _isEditingContact = false;
-
-  late TextEditingController _nameController;
-  late TextEditingController _phoneController;
-  late TextEditingController _emailController;
-  late TextEditingController _staffNoteController;
-
-  @override
-  void initState() {
-    super.initState();
-    _nameController = TextEditingController(text: widget.bookingData.contactName);
-    _phoneController = TextEditingController(text: widget.bookingData.contactPhone);
-    _emailController = TextEditingController(text: widget.bookingData.contactEmail);
-    _staffNoteController = TextEditingController(text: widget.bookingData.specialRequests);
-  }
-
-  @override
-  void dispose() {
-    _nameController.dispose();
-    _phoneController.dispose();
-    _emailController.dispose();
-    _staffNoteController.dispose();
-    super.dispose();
-  }
-
-  String _getAreaLabel(String? id) {
-    switch (id) {
-      case 'vip': return 'VIP Lounge';
-      case 'window': return 'Cạnh cửa sổ';
-      case 'main': return 'Sảnh chính';
-      default: return 'Chưa chọn';
-    }
-  }
-
-  void _saveContact() {
-    if (_formKey.currentState!.validate()) {
-      widget.onDataChanged(
-        widget.bookingData.copyWith(
-          contactName: _nameController.text,
-          contactPhone: _phoneController.text,
-          contactEmail: _emailController.text,
-          specialRequests: _staffNoteController.text,
-        ),
-      );
-      setState(() {
-        _isEditingContact = false;
-      });
-    }
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final booking = widget.bookingData;
-    final String formattedDate = DateFormat('EEEE, dd/MM', 'vi').format(booking.date);
-    
-    // Format guest count string
-    final List<String> guestStrings = [];
-    if (booking.adultCount > 0) guestStrings.add('${booking.adultCount} Người lớn');
-    if (booking.childCount > 0) guestStrings.add('${booking.childCount} Trẻ em');
-    final String guestsLabel = guestStrings.join(', ');
+    final String formattedDate = DateFormat('EEEE, dd/MM/yyyy', 'vi').format(bookingData.date);
+    final totalGuests = bookingData.adultCount + bookingData.childCount;
+    final String guestsLabel = bookingData.childCount > 0
+        ? '$totalGuests khách\n(${bookingData.adultCount} NL, ${bookingData.childCount} TE)'
+        : '$totalGuests Người lớn';
 
     return Column(
       children: [
         Expanded(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(16.0),
-            child: Form(
-              key: _formKey,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Header Title
-                  Text(
-                    'Xác nhận đặt bàn',
-                    style: AppTextStyles.h2.copyWith(fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Header Title
+                Text(
+                  'Xác nhận thông tin đặt bàn',
+                  style: AppTextStyles.h2.copyWith(fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 16),
 
-                  // 1. Summary Card
-                  Card(
-                    clipBehavior: Clip.antiAlias,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      side: const BorderSide(color: Color(0xFFE4E2E2)),
-                    ),
-                    child: Column(
-                      children: [
-                        // Image banner
-                        SizedBox(
-                          height: 120,
-                          width: double.infinity,
-                          child: Stack(
-                            children: [
-                              Positioned.fill(
-                                child: Image.network(
-                                  booking.branch.imageUrl,
-                                  fit: BoxFit.cover,
-                                  errorBuilder: (_, __, ___) => Container(color: const Color(0xFFF5F3F3)),
-                                ),
-                              ),
-                              Positioned.fill(
-                                child: Container(
-                                  color: Colors.black.withOpacity(0.55),
-                                ),
-                              ),
-                              Positioned(
-                                left: 16,
-                                bottom: 16,
-                                right: 16,
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      booking.branch.name,
-                                      style: AppTextStyles.h3.copyWith(
-                                        color: Colors.white,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      booking.branch.address,
-                                      style: AppTextStyles.bodyS.copyWith(
-                                        color: Colors.white70,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        
-                        // Specs Grid
-                        Padding(
-                          padding: const EdgeInsets.all(16.0),
-                          child: GridView.count(
-                            shrinkWrap: true,
-                            physics: const NeverScrollableScrollPhysics(),
-                            crossAxisCount: 2,
-                            childAspectRatio: 2.8,
-                            crossAxisSpacing: 16,
-                            mainAxisSpacing: 12,
-                            children: [
-                              _buildSummaryGridItem(
-                                Icons.calendar_today_rounded,
-                                'Ngày',
-                                formattedDate,
-                              ),
-                              _buildSummaryGridItem(
-                                Icons.schedule_rounded,
-                                'Giờ',
-                                booking.timeSlot,
-                              ),
-                              _buildSummaryGridItem(
-                                Icons.groups_rounded,
-                                'Khách',
-                                guestsLabel,
-                              ),
-                              _buildSummaryGridItem(
-                                Icons.chair_rounded,
-                                'Khu vực',
-                                _getAreaLabel(booking.selectedArea),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
+                // 1. Summary Card
+                Card(
+                  clipBehavior: Clip.antiAlias,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    side: const BorderSide(color: Color(0xFFE4E2E2)),
                   ),
+                  child: Column(
+                    children: [
+                      // Image banner
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(20),
+                        decoration: const BoxDecoration(
+                          color: AppColors.accent,
+                          border: Border(bottom: BorderSide(color: AppColors.goldLight, width: 1.5)),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                const Icon(
+                                  Icons.store_mall_directory_rounded,
+                                  color: AppColors.gold,
+                                  size: 20,
+                                ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  'CHI NHÁNH ĐÃ CHỌN',
+                                  style: AppTextStyles.caption.copyWith(
+                                    color: AppColors.gold,
+                                    fontWeight: FontWeight.bold,
+                                    letterSpacing: 1.0,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+                            Text(
+                              bookingData.branch?.name ?? 'Chưa chọn chi nhánh',
+                              style: AppTextStyles.h3.copyWith(
+                                color: AppColors.textPrimary,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              bookingData.branch?.address ?? '',
+                              style: AppTextStyles.bodyS.copyWith(
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      
+                      // Specs Grid
+                      Padding(
+                        padding: const EdgeInsets.all(16.0),
+                        child: GridView.count(
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          crossAxisCount: 3,
+                          childAspectRatio: 1.8,
+                          crossAxisSpacing: 12,
+                          mainAxisSpacing: 12,
+                          children: [
+                            _buildSummaryGridItem(
+                              Icons.calendar_today_rounded,
+                              'Ngày',
+                              formattedDate,
+                            ),
+                            _buildSummaryGridItem(
+                              Icons.schedule_rounded,
+                              'Giờ',
+                              bookingData.timeSlot,
+                            ),
+                            _buildSummaryGridItem(
+                              Icons.groups_rounded,
+                              'Số khách',
+                              guestsLabel,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 24),
+
+                // 2. Contact Information Section (Read-only representation)
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: const Color(0xFFE4E2E2)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Thông tin liên hệ',
+                        style: AppTextStyles.bodyL.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _buildContactFieldView('Họ và Tên', bookingData.contactName),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: _buildContactFieldView('Số điện thoại', bookingData.contactPhone),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                if (bookingData.specialRequests.trim().isNotEmpty) ...[
                   const SizedBox(height: 24),
-
-                  // 2. Contact Information Section
                   Container(
+                    width: double.infinity,
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
                       color: Colors.white,
@@ -206,197 +177,72 @@ class _StepConfirmationState extends State<StepConfirmation> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(
-                              'Thông tin liên hệ',
-                              style: AppTextStyles.bodyL.copyWith(
-                                fontWeight: FontWeight.bold,
-                                color: AppColors.textPrimary,
-                              ),
-                            ),
-                            if (!_isEditingContact)
-                              TextButton(
-                                onPressed: () {
-                                  setState(() {
-                                    _isEditingContact = true;
-                                  });
-                                },
-                                child: const Text(
-                                  'Chỉnh sửa',
-                                  style: TextStyle(color: Color(0xFF735C00)),
-                                ),
-                              )
-                            else
-                              TextButton(
-                                onPressed: _saveContact,
-                                child: const Text(
-                                  'Lưu',
-                                  style: TextStyle(
-                                    color: Colors.green,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ),
-                          ],
+                        Text(
+                          'Yêu cầu đặc biệt / Ghi chú',
+                          style: AppTextStyles.bodyL.copyWith(
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.textPrimary,
+                          ),
                         ),
-                        const SizedBox(height: 12),
-                        if (!_isEditingContact) ...[
-                          // Read-only contact presentation
-                          Row(
-                            children: [
-                              Expanded(
-                                child: _buildContactFieldView('Họ và Tên', booking.contactName),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: _buildContactFieldView('Số điện thoại', booking.contactPhone),
-                              ),
-                            ],
+                        const SizedBox(height: 10),
+                        Text(
+                          bookingData.specialRequests.trim(),
+                          style: AppTextStyles.bodyM.copyWith(
+                            color: AppColors.textSecondary,
+                            fontStyle: FontStyle.italic,
                           ),
-                          const SizedBox(height: 12),
-                          _buildContactFieldView('Email', booking.contactEmail),
-                        ] else ...[
-                          // TextFields for editing
-                          TextFormField(
-                            controller: _nameController,
-                            decoration: const InputDecoration(
-                              labelText: 'Họ và Tên',
-                              hintText: 'Nhập họ và tên của bạn',
-                            ),
-                            validator: (val) {
-                              if (val == null || val.isEmpty) return 'Vui lòng nhập họ tên';
-                              return null;
-                            },
-                          ),
-                          const SizedBox(height: 12),
-                          TextFormField(
-                            controller: _phoneController,
-                            keyboardType: TextInputType.phone,
-                            decoration: const InputDecoration(
-                              labelText: 'Số điện thoại',
-                              hintText: 'Nhập số điện thoại liên hệ',
-                            ),
-                            validator: (val) {
-                              if (val == null || val.isEmpty) return 'Vui lòng nhập số điện thoại';
-                              if (val.length < 10) return 'Số điện thoại không hợp lệ';
-                              return null;
-                            },
-                          ),
-                          const SizedBox(height: 12),
-                          TextFormField(
-                            controller: _emailController,
-                            keyboardType: TextInputType.emailAddress,
-                            decoration: const InputDecoration(
-                              labelText: 'Email',
-                              hintText: 'Nhập địa chỉ email',
-                            ),
-                            validator: (val) {
-                              if (val == null || val.isEmpty) return 'Vui lòng nhập email';
-                              if (!val.contains('@')) return 'Email không hợp lệ';
-                              return null;
-                            },
-                          ),
-                        ],
+                        ),
                       ],
                     ),
                   ),
-                  const SizedBox(height: 20),
+                ],
+                const SizedBox(height: 24),
 
-                  // 3. Special Requests Note Box
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFBF9F8),
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: const Color(0xFFE4E2E2)),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Ghi chú bổ sung',
-                          style: AppTextStyles.caption.copyWith(
-                            fontWeight: FontWeight.bold,
-                            color: const Color(0xFF735C00),
+                // 3. Policy Card
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: AppColors.accent,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: AppColors.goldLight),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.info_outline,
+                            color: AppColors.gold,
+                            size: 18,
                           ),
-                        ),
-                        const SizedBox(height: 6),
-                        if (booking.specialRequests.trim().isEmpty)
+                          const SizedBox(width: 8),
                           Text(
-                            '"Không có ghi chú nào."',
-                            style: AppTextStyles.bodyM.copyWith(
-                              fontStyle: FontStyle.italic,
-                              color: AppColors.textSecondary,
-                            ),
-                          )
-                        else
-                          Text(
-                            '"${booking.specialRequests}"',
-                            style: AppTextStyles.bodyM.copyWith(
-                              fontStyle: FontStyle.italic,
+                            'Chính sách nhà hàng',
+                            style: AppTextStyles.bodyL.copyWith(
+                              fontWeight: FontWeight.bold,
                               color: AppColors.textPrimary,
                             ),
                           ),
-                      ],
-                    ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      _buildPolicyItem(
+                        Icons.timer_outlined,
+                        'Thời gian giữ bàn:',
+                        'Bàn đặt của bạn sẽ được giữ tối đa 15 phút.',
+                      ),
+                      const SizedBox(height: 12),
+                      _buildPolicyItem(
+                        Icons.cancel_outlined,
+                        'Hủy đặt bàn:',
+                        'Vui lòng thông báo trước ít nhất 2 tiếng nếu có thay đổi.',
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 24),
-
-                  // 4. Policy Card
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF5F3F3),
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: const Color(0xFFE4E2E2)),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            const Icon(
-                              Icons.info_outline,
-                              color: Color(0xFF735C00),
-                              size: 18,
-                            ),
-                            const SizedBox(width: 8),
-                            Text(
-                              'Chính sách nhà hàng',
-                              style: AppTextStyles.bodyL.copyWith(
-                                fontWeight: FontWeight.bold,
-                                color: AppColors.textPrimary,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 16),
-                        _buildPolicyItem(
-                          Icons.timer_outlined,
-                          'Thời gian chờ:',
-                          'Bàn của bạn sẽ được giữ trong tối đa 15 phút so với giờ đặt.',
-                        ),
-                        const SizedBox(height: 12),
-                        _buildPolicyItem(
-                          Icons.cancel_outlined,
-                          'Hủy đặt bàn:',
-                          'Vui lòng thông báo ít nhất 2 tiếng trước giờ hẹn để thay đổi hoặc hủy.',
-                        ),
-                        const SizedBox(height: 12),
-                        _buildPolicyItem(
-                          Icons.assignment_turned_in_outlined,
-                          'Xác nhận:',
-                          'Bằng việc xác nhận, bạn đồng ý với các điều khoản dịch vụ của Grand Buffet.',
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 32),
-                ],
-              ),
+                ),
+                const SizedBox(height: 32),
+              ],
             ),
           ),
         ),
@@ -443,15 +289,9 @@ class _StepConfirmationState extends State<StepConfirmation> {
                   width: double.infinity,
                   height: 52,
                   child: ElevatedButton(
-                    onPressed: _isEditingContact
-                        ? null
-                        : () {
-                            if (_formKey.currentState!.validate()) {
-                              widget.onConfirm();
-                            }
-                          },
+                    onPressed: onConfirm,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF000000),
+                      backgroundColor: const Color(0xFF1A1A1A),
                       foregroundColor: Colors.white,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
@@ -479,12 +319,12 @@ class _StepConfirmationState extends State<StepConfirmation> {
         Container(
           padding: const EdgeInsets.all(6),
           decoration: BoxDecoration(
-            color: const Color(0xFFFED65B).withOpacity(0.12),
+            color: AppColors.goldLight.withOpacity(0.15),
             borderRadius: BorderRadius.circular(8),
           ),
           child: Icon(
             icon,
-            color: const Color(0xFF735C00),
+            color: AppColors.gold,
             size: 16,
           ),
         ),

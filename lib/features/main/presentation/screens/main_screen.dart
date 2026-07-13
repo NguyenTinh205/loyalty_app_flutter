@@ -27,51 +27,105 @@ class MainScreen extends StatelessWidget {
         backgroundColor: const Color(0xFFFAF9FF),
         body: child,
         bottomNavigationBar: RepaintBoundary(
-        child: Container(
-          decoration: BoxDecoration(
-            color: Colors.white,
-            border: const Border(
-              top: BorderSide(
-                color: Color(0xFFE4E2E2),
-                width: 1.0,
+          child: Container(
+            decoration: BoxDecoration(
+              color: Colors.white,
+              border: const Border(
+                top: BorderSide(
+                  color: Color(0xFFE4E2E2),
+                  width: 1.0,
+                ),
               ),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withOpacity(0.05),
+                  blurRadius: 10,
+                  offset: const Offset(0, -2),
+                ),
+              ],
             ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(0.05),
-                blurRadius: 10,
-                offset: const Offset(0, -2),
-              ),
-            ],
-          ),
-          child: SafeArea(
-            child: Container(
-              height: 64,
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
-                children: [
-                  _buildNavItem(context, 0, Icons.home_outlined, Icons.home, 'Trang chủ'),
-                  _buildNavItem(context, 1, Icons.table_restaurant_outlined, Icons.table_restaurant, 'Đặt bàn'),
-                  _buildNavItem(context, 2, Icons.location_on_outlined, Icons.location_on, 'Cửa hàng'),
-                  _buildNavItem(context, 3, Icons.card_giftcard_outlined, Icons.card_giftcard, 'Ưu đãi'),
-                  _buildNavItem(context, 4, Icons.more_horiz_outlined, Icons.more_horiz, 'Khác'),
-                ],
+            child: SafeArea(
+              left: false,
+              right: false,
+              child: Container(
+                height: 58,
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Row(
+                  children: [
+                    // Hàng bên trái (chiếm 50% khoảng trống còn lại) - chứa 2 nút
+                    Expanded(
+                      flex: 1,
+                      child: Row(
+                        children: [
+                          Expanded(child: _buildNavItem(context, 0, Icons.home_outlined, Icons.home, 'Trang chủ')),
+                          Expanded(child: _buildNavItem(context, 1, Icons.table_restaurant_outlined, Icons.table_restaurant, 'Đặt bàn')),
+                        ],
+                      ),
+                    ),
+                    
+                    // Nút quét QR nổi nằm ở chính giữa Row (Không bị lệch)
+                    SizedBox(
+                      width: 50,
+                      height: 50,
+                      child: Stack(
+                        clipBehavior: Clip.none,
+                        alignment: Alignment.center,
+                        children: [
+                          Positioned(
+                            top: -18, // Nhô cao hơn 1 chút
+                            child: GestureDetector(
+                              onTap: () => context.push('/scan-qr'),
+                              child: Container(
+                                width: 50,
+                                height: 50,
+                                decoration: BoxDecoration(
+                                  color: AppColors.gold,
+                                  shape: BoxShape.circle,
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: AppColors.gold.withOpacity(0.35),
+                                      blurRadius: 8,
+                                      offset: const Offset(0, 3),
+                                    ),
+                                  ],
+                                ),
+                                child: const Icon(
+                                  Icons.qr_code_scanner_rounded,
+                                  color: Colors.white,
+                                  size: 22,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    
+                    // Hàng bên phải (chiếm 50% khoảng trống còn lại) - chứa 2 nút
+                    Expanded(
+                      flex: 1,
+                      child: Row(
+                        children: [
+                          Expanded(child: _buildNavItem(context, 2, Icons.card_giftcard_outlined, Icons.card_giftcard, 'Ưu đãi')),
+                          Expanded(child: _buildNavItem(context, 3, Icons.more_horiz_outlined, Icons.more_horiz, 'Khác')),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
         ),
       ),
-    ),
-  );
-}
+    );
+  }
 
   static int _calculateSelectedIndex(BuildContext context) {
     final String location = GoRouterState.of(context).uri.path;
     if (location.startsWith('/booking')) return 1;
-    if (location.startsWith('/branches')) return 2;
-    if (location.startsWith('/rewards')) return 3;
-    if (location.startsWith('/more')) return 4;
+    if (location.startsWith('/rewards')) return 2;
+    if (location.startsWith('/more')) return 3;
     return 0;
   }
 
@@ -84,12 +138,9 @@ class MainScreen extends StatelessWidget {
         context.go('/booking');
         break;
       case 2:
-        context.go('/branches');
-        break;
-      case 3:
         context.go('/rewards');
         break;
-      case 4:
+      case 3:
         context.go('/more');
         break;
     }
@@ -149,62 +200,42 @@ class _BottomNavItemState extends State<_BottomNavItem> {
         scale: _scale,
         duration: const Duration(milliseconds: 100),
         curve: Curves.easeInOut,
-        child: widget.isActive
-            ? Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFED65B).withOpacity(0.08),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: const Color(0xFF9E7E00), // Lighter tone of Color(0xFF735C00)
-                    width: 1.5,
-                  ),
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      widget.activeIcon,
-                      size: 22,
-                      color: const Color(0xFF735C00),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      widget.label,
-                      style: const TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF735C00),
-                      ),
-                    ),
-                  ],
-                ),
-              )
-            : Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                color: Colors.transparent,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      widget.icon,
-                      size: 22,
-                      color: AppColors.textSecondary,
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      widget.label,
-                      style: const TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w500,
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                  ],
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+          color: Colors.transparent,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                widget.isActive ? widget.activeIcon : widget.icon,
+                size: 23,
+                color: widget.isActive ? AppColors.gold : AppColors.textSecondary,
+              ),
+              const SizedBox(height: 3),
+              Text(
+                widget.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 9.5,
+                  fontWeight: widget.isActive ? FontWeight.bold : FontWeight.w500,
+                  color: widget.isActive ? AppColors.gold : AppColors.textSecondary,
                 ),
               ),
+              const SizedBox(height: 4),
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                width: widget.isActive ? 22 : 0,
+                height: 3,
+                decoration: BoxDecoration(
+                  color: widget.isActive ? AppColors.gold : Colors.transparent,
+                  borderRadius: BorderRadius.circular(1.5),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

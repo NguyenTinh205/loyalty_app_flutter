@@ -20,10 +20,32 @@ import 'package:loyalty_app/features/loyalty/data/datasources/member_remote_data
 import 'package:loyalty_app/features/loyalty/data/repositories/mock_loyalty_repository.dart';
 import 'package:loyalty_app/features/loyalty/data/repositories/loyalty_repository_impl.dart';
 import 'package:loyalty_app/features/loyalty/domain/repositories/loyalty_repository.dart';
+import 'package:loyalty_app/features/branches/data/datasources/branch_remote_data_source.dart';
+import 'package:loyalty_app/features/branches/data/repositories/branch_repository_impl.dart';
+import 'package:loyalty_app/features/branches/domain/repositories/branch_repository.dart';
+import 'package:loyalty_app/features/branches/presentation/controller/branches_bloc.dart';
 import 'package:loyalty_app/features/history/presentation/controller/history_bloc.dart';
 import 'package:loyalty_app/features/home/presentation/controller/home_bloc.dart';
 import 'package:loyalty_app/features/profile/presentation/controller/profile_bloc.dart';
 import 'package:loyalty_app/features/rewards/presentation/controller/rewards_bloc.dart';
+
+// Import Points Feature
+import 'package:loyalty_app/features/points/data/datasources/points_remote_data_source.dart';
+import 'package:loyalty_app/features/points/domain/repositories/points_repository.dart';
+import 'package:loyalty_app/features/points/data/repositories/points_repository_impl.dart';
+import 'package:loyalty_app/features/points/presentation/controller/points_cubit.dart';
+
+// Import Booking Feature
+import 'package:loyalty_app/features/booking/data/datasources/booking_remote_data_source.dart';
+import 'package:loyalty_app/features/booking/domain/repositories/booking_repository.dart';
+import 'package:loyalty_app/features/booking/data/repositories/booking_repository_impl.dart';
+import 'package:loyalty_app/features/booking/presentation/controller/booking_cubit.dart';
+
+// Import Notification Feature
+import 'package:loyalty_app/features/notifications/data/datasources/notification_remote_data_source.dart';
+import 'package:loyalty_app/features/notifications/domain/repositories/notification_repository.dart';
+import 'package:loyalty_app/features/notifications/data/repositories/notification_repository_impl.dart';
+
 
 final sl = GetIt.instance;
 
@@ -49,6 +71,11 @@ Future<void> init() async {
   // theo đúng tên lớp bạn đã viết trong file auth_remote_data_source.dart
   sl.registerLazySingleton<AuthRemoteDataSource>(() => AuthRemoteDataSourceImpl(sl()));
   sl.registerLazySingleton<MemberRemoteDataSource>(() => MemberRemoteDataSourceImpl(sl(), sl()));
+  sl.registerLazySingleton<PointsRemoteDataSource>(() => PointsRemoteDataSourceImpl(sl(), sl()));
+  sl.registerLazySingleton<BranchRemoteDataSource>(() => BranchRemoteDataSourceImpl(sl()));
+  sl.registerLazySingleton<BookingRemoteDataSource>(() => BookingRemoteDataSourceImpl(sl()));
+  sl.registerLazySingleton<NotificationRemoteDataSource>(() => NotificationRemoteDataSourceImpl(sl()));
+
 
   // ==========================================
   // 3. REPOSITORIES (Logic cấu trúc dữ liệu)
@@ -68,6 +95,11 @@ Future<void> init() async {
       mockRepository: sl(),
     ),
   );
+  sl.registerLazySingleton<PointsRepository>(() => PointsRepositoryImpl(remoteDataSource: sl()));
+  sl.registerLazySingleton<BranchRepository>(() => BranchRepositoryImpl(remoteDataSource: sl()));
+  sl.registerLazySingleton<BookingRepository>(() => BookingRepositoryImpl(remoteDataSource: sl()));
+  sl.registerLazySingleton<NotificationRepository>(() => NotificationRepositoryImpl(remoteDataSource: sl()));
+
 
   // ==========================================
   // 4. PRESENTATION LAYER (Quản lý trạng thái BLoC)
@@ -77,5 +109,9 @@ Future<void> init() async {
   sl.registerFactory<RewardsBloc>(() => RewardsBloc(sl()));
   sl.registerFactory<HistoryBloc>(() => HistoryBloc(sl()));
   sl.registerFactory<ProfileBloc>(() => ProfileBloc(sl()));
+  sl.registerFactory<BranchesBloc>(() => BranchesBloc(sl()));
+  sl.registerLazySingleton<PointsCubit>(() => PointsCubit(pointsRepository: sl()));
+  sl.registerFactory<BookingCubit>(() => BookingCubit(bookingRepository: sl()));
+
   sl<DioClient>().addAuthInterceptor(sl<TokenStorage>(), sl<AuthRepository>());
 }

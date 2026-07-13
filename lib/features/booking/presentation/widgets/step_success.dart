@@ -1,6 +1,9 @@
 import 'package:barcode_widget/barcode_widget.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'dart:convert';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../../../../core/di/injection.dart';
 import 'booking_data.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
@@ -60,10 +63,10 @@ class _StepSuccessState extends State<StepSuccess> with SingleTickerProviderStat
     final booking = widget.bookingData;
     final String formattedDate = DateFormat('EEEE, dd MMMM, yyyy', 'vi').format(booking.date);
     
-    final List<String> guestStrings = [];
-    if (booking.adultCount > 0) guestStrings.add('${booking.adultCount.toString().padLeft(2, '0')} Người lớn');
-    if (booking.childCount > 0) guestStrings.add('${booking.childCount.toString().padLeft(2, '0')} Trẻ em');
-    final String guestsLabel = guestStrings.join(', ');
+    final totalGuests = booking.adultCount + booking.childCount;
+    final String guestsLabel = booking.childCount > 0
+        ? '$totalGuests khách\n(${booking.adultCount} NL, ${booking.childCount} TE)'
+        : '$totalGuests Người lớn';
 
     return Column(
       children: [
@@ -92,7 +95,7 @@ class _StepSuccessState extends State<StepSuccess> with SingleTickerProviderStat
                     ),
                     child: const Icon(
                       Icons.check_rounded,
-                      color: Color(0xFF000000),
+                      color: Color(0xFF1A1A1A),
                       size: 44,
                       weight: 700,
                     ),
@@ -132,39 +135,36 @@ class _StepSuccessState extends State<StepSuccess> with SingleTickerProviderStat
                   clipBehavior: Clip.antiAlias,
                   child: Column(
                     children: [
-                      // Card Banner
-                      SizedBox(
-                        height: 110,
+                      Container(
                         width: double.infinity,
-                        child: Stack(
+                        padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
+                        decoration: const BoxDecoration(
+                          color: AppColors.accent,
+                          border: Border(bottom: BorderSide(color: AppColors.goldLight, width: 1.5)),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Positioned.fill(
-                              child: Image.network(
-                                booking.branch.imageUrl,
-                                fit: BoxFit.cover,
-                                errorBuilder: (_, __, ___) => Container(color: const Color(0xFFF5F3F3)),
+                            const Text(
+                              'EPICUREAN RESERVE',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: AppColors.gold,
+                                fontWeight: FontWeight.bold,
+                                letterSpacing: 1.5,
                               ),
                             ),
-                            Positioned.fill(
-                              child: Container(
-                                color: Colors.black.withOpacity(0.55),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                              decoration: BoxDecoration(
+                                color: AppColors.gold,
+                                borderRadius: BorderRadius.circular(20),
                               ),
-                            ),
-                            Positioned(
-                              left: 16,
-                              bottom: 16,
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFF735C00),
-                                  borderRadius: BorderRadius.circular(20),
-                                ),
-                                child: Text(
-                                  _ticketCode,
-                                  style: AppTextStyles.caption.copyWith(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.bold,
-                                  ),
+                              child: Text(
+                                _ticketCode,
+                                style: AppTextStyles.caption.copyWith(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.bold,
                                 ),
                               ),
                             ),
@@ -181,10 +181,10 @@ class _StepSuccessState extends State<StepSuccess> with SingleTickerProviderStat
                             _buildTicketDetailRow(
                               Icons.location_on_rounded,
                               'CHI NHÁNH',
-                              booking.branch.name,
+                              booking.branch?.name ?? 'Chưa chọn',
                             ),
                             const Divider(height: 24, thickness: 0.8),
-
+ 
                             // Time Row
                             _buildTicketDetailRow(
                               Icons.calendar_today_rounded,
@@ -192,72 +192,12 @@ class _StepSuccessState extends State<StepSuccess> with SingleTickerProviderStat
                               '$formattedDate\n${booking.timeSlot} - ${_getEndTime(booking.timeSlot)}',
                             ),
                             const Divider(height: 24, thickness: 0.8),
-
+ 
                             // Guest Row
                             _buildTicketDetailRow(
                               Icons.groups_rounded,
                               'SỐ LƯỢNG KHÁCH',
                               guestsLabel,
-                            ),
-                            const Divider(height: 24, thickness: 0.8),
-
-                            // Area Row
-                            _buildTicketDetailRow(
-                              Icons.chair_rounded,
-                              'KHU VỰC BÀN',
-                              _getAreaLabel(booking.selectedArea),
-                            ),
-                          ],
-                        ),
-                      ),
-                      
-                      // Ticket dashed line partition
-                      Row(
-                        children: List.generate(
-                          30,
-                          (index) => Expanded(
-                            child: Container(
-                              height: 1,
-                              color: index % 2 == 0 ? const Color(0xFFE4E2E2) : Colors.transparent,
-                            ),
-                          ),
-                        ),
-                      ),
-                      
-                      // QR Code scan section
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 20),
-                        child: Column(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(12),
-                              decoration: BoxDecoration(
-                                color: Colors.white,
-                                borderRadius: BorderRadius.circular(16),
-                                border: Border.all(color: const Color(0xFFE4E2E2)),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: Colors.black.withOpacity(0.02),
-                                    blurRadius: 8,
-                                    offset: const Offset(0, 2),
-                                  )
-                                ],
-                              ),
-                              child: BarcodeWidget(
-                                barcode: Barcode.qrCode(),
-                                data: 'booking_code_res_8821_${booking.branch.name}_${booking.timeSlot}',
-                                width: 110,
-                                height: 110,
-                                drawText: false,
-                              ),
-                            ),
-                            const SizedBox(height: 10),
-                            Text(
-                              'Mã nhận diện khi đến',
-                              style: AppTextStyles.caption.copyWith(
-                                color: AppColors.textSecondary,
-                                fontWeight: FontWeight.w500,
-                              ),
                             ),
                           ],
                         ),
@@ -316,13 +256,28 @@ class _StepSuccessState extends State<StepSuccess> with SingleTickerProviderStat
                   width: double.infinity,
                   height: 50,
                   child: ElevatedButton(
-                    onPressed: () {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Đã thêm sự kiện đặt bàn vào lịch của bạn!'),
-                          backgroundColor: Colors.green,
-                        ),
-                      );
+                    onPressed: () async {
+                      final prefs = sl<SharedPreferences>();
+                      final reservationMap = {
+                        'id': _ticketCode,
+                        'branch_name': booking.branch?.name ?? '',
+                        'branch_address': booking.branch?.address ?? '',
+                        'time': booking.timeSlot,
+                        'date': booking.date.toIso8601String(),
+                        'guests': guestsLabel,
+                      };
+                      await prefs.setString('active_booking_popup', jsonEncode(reservationMap));
+                      await prefs.setBool('booking_popup_collapsed', true);
+                      await prefs.setBool('show_booking_popup', true);
+
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Đã thêm thông tin đặt bàn vào Lịch trình trên Màn hình chính!'),
+                            backgroundColor: Colors.green,
+                          ),
+                        );
+                      }
                     },
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xFFFED65B),
@@ -355,7 +310,7 @@ class _StepSuccessState extends State<StepSuccess> with SingleTickerProviderStat
                     onPressed: widget.onGoHome,
                     style: OutlinedButton.styleFrom(
                       side: const BorderSide(color: Color(0xFFE4E2E2), width: 1.5),
-                      foregroundColor: const Color(0xFF000000),
+                      foregroundColor: const Color(0xFF1A1A1A),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
                       ),

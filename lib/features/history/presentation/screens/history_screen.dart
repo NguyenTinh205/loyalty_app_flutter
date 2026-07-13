@@ -4,6 +4,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/di/injection.dart';
+import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_text_styles.dart';
 import '../../../../features/loyalty/domain/entities/invoice.dart';
 import '../../../../features/loyalty/domain/entities/point_transaction.dart';
 import '../controller/history_bloc.dart';
@@ -91,13 +93,20 @@ class _PointsTabContent extends StatelessWidget {
               description: 'Mọi hoạt động tích lũy và đổi quà của bạn sẽ xuất hiện tại đây.',
             );
           }
-          return ListView.separated(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
-            itemCount: state.transactions.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 12),
-            itemBuilder: (context, index) {
-              return _TransactionCard(transaction: state.transactions[index]);
+          return RefreshIndicator(
+            color: const Color(0xFF735C00),
+            onRefresh: () async {
+              context.read<HistoryBloc>().add(FetchHistoryData());
             },
+            child: ListView.separated(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+              itemCount: state.transactions.length,
+              separatorBuilder: (_, __) => const SizedBox(height: 12),
+              itemBuilder: (context, index) {
+                return _TransactionCard(transaction: state.transactions[index]);
+              },
+            ),
           );
         } else if (state is HistoryError) {
           return Center(child: Text(state.message));
@@ -128,23 +137,30 @@ class _InvoicesTabContent extends StatelessWidget {
               description: 'Lịch sử mua sắm và hóa đơn tại các chi nhánh sẽ được hiển thị tại đây.',
             );
           }
-          return ListView.separated(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
-            itemCount: state.invoices.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 12),
-            itemBuilder: (context, index) {
-              return _InvoiceCard(
-                invoice: state.invoices[index],
-                onTap: () {
-                  showModalBottomSheet(
-                    context: context,
-                    isScrollControlled: true,
-                    backgroundColor: Colors.transparent,
-                    builder: (_) => _InvoiceDetailSheet(invoice: state.invoices[index]),
-                  );
-                },
-              );
+          return RefreshIndicator(
+            color: const Color(0xFF735C00),
+            onRefresh: () async {
+              context.read<HistoryBloc>().add(FetchHistoryData());
             },
+            child: ListView.separated(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+              itemCount: state.invoices.length,
+              separatorBuilder: (_, __) => const SizedBox(height: 12),
+              itemBuilder: (context, index) {
+                return _InvoiceCard(
+                  invoice: state.invoices[index],
+                  onTap: () {
+                    showModalBottomSheet(
+                      context: context,
+                      isScrollControlled: true,
+                      backgroundColor: Colors.transparent,
+                      builder: (_) => _InvoiceDetailSheet(invoice: state.invoices[index]),
+                    );
+                  },
+                );
+              },
+            ),
           );
         } else if (state is HistoryError) {
           return Center(child: Text(state.message));
@@ -352,7 +368,7 @@ class _InvoiceCard extends StatelessWidget {
                                 const Icon(Icons.stars_rounded, size: 10, color: Color(0xFF735C00)),
                                 const SizedBox(width: 3),
                                 Text(
-                                  '+${invoice.pointsEarned} điểm',
+                                  '+${(invoice.pointsEarned * invoice.pointsMultiplier).floor()} điểm',
                                   style: const TextStyle(
                                     fontSize: 10,
                                     color: Color(0xFF735C00),
@@ -439,8 +455,8 @@ class _InvoiceDetailSheet extends StatelessWidget {
       builder: (_, controller) {
         return Container(
           decoration: const BoxDecoration(
-            color: Color(0xFFFBF9F8),
-            borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+            color: AppColors.background,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
           ),
           child: Column(
             children: [
@@ -450,7 +466,7 @@ class _InvoiceDetailSheet extends StatelessWidget {
                 width: 40,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFC4C7C7),
+                  color: AppColors.grey300,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -469,14 +485,14 @@ class _InvoiceDetailSheet extends StatelessWidget {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text(
+                              Text(
                                 'Chi tiết hóa đơn',
-                                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF1B1C1C)),
+                                style: AppTextStyles.h3.copyWith(fontWeight: FontWeight.bold, color: AppColors.textPrimary),
                               ),
-                              const SizedBox(height: 2),
+                              const SizedBox(height: 4),
                               Text(
                                 invoice.invoiceCode,
-                                style: const TextStyle(fontSize: 13, color: Color(0xFF735C00), fontWeight: FontWeight.w600),
+                                style: AppTextStyles.bodyM.copyWith(color: AppColors.gold, fontWeight: FontWeight.w600),
                               ),
                             ],
                           ),
@@ -485,14 +501,14 @@ class _InvoiceDetailSheet extends StatelessWidget {
                           onTap: () {
                             Clipboard.setData(ClipboardData(text: invoice.invoiceCode));
                             ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text('Đã sao chép mã hóa đơn'),
-                                duration: Duration(seconds: 2),
-                                backgroundColor: Color(0xFF735C00),
+                              SnackBar(
+                                content: Text('Đã sao chép mã hóa đơn', style: AppTextStyles.bodyM.copyWith(color: Colors.white)),
+                                duration: const Duration(seconds: 2),
+                                backgroundColor: AppColors.gold,
                               ),
                             );
                           },
-                          child: const Icon(Icons.copy_rounded, size: 18, color: Color(0xFF747878)),
+                          child: const Icon(Icons.copy_rounded, size: 20, color: AppColors.grey500),
                         ),
                       ],
                     ),
@@ -504,70 +520,70 @@ class _InvoiceDetailSheet extends StatelessWidget {
                         _DetailRow(
                           label: 'Trạng thái',
                           value: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                             decoration: BoxDecoration(
                               color: statusBg,
                               borderRadius: BorderRadius.circular(20),
                             ),
                             child: Text(
                               statusLabel,
-                              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: statusColor),
+                              style: AppTextStyles.caption.copyWith(fontWeight: FontWeight.bold, color: statusColor),
                             ),
                           ),
                         ),
-                        const SizedBox(height: 10),
+                        const SizedBox(height: 12),
                         _DetailRow(
                           label: 'Thời gian',
                           value: Text(
                             dateFmt.format(invoice.createdAt),
-                            style: const TextStyle(fontSize: 13, color: Color(0xFF1B1C1C), fontWeight: FontWeight.w500),
+                            style: AppTextStyles.bodyM.copyWith(color: AppColors.textPrimary, fontWeight: FontWeight.w500),
                           ),
                         ),
                         if (invoice.branchName != null) ...[
-                          const SizedBox(height: 10),
+                          const SizedBox(height: 12),
                           _DetailRow(
                             label: 'Chi nhánh',
                             value: Flexible(
                               child: Text(
                                 invoice.branchName!,
-                                style: const TextStyle(fontSize: 13, color: Color(0xFF1B1C1C), fontWeight: FontWeight.w500),
+                                style: AppTextStyles.bodyM.copyWith(color: AppColors.textPrimary, fontWeight: FontWeight.w500),
                                 textAlign: TextAlign.end,
                               ),
                             ),
                           ),
                         ],
                         if (invoice.tableNumber != null) ...[
-                          const SizedBox(height: 10),
+                          const SizedBox(height: 12),
                           _DetailRow(
                             label: 'Số bàn',
                             value: Text(
                               'Bàn ${invoice.tableNumber}',
-                              style: const TextStyle(fontSize: 13, color: Color(0xFF1B1C1C), fontWeight: FontWeight.w500),
+                              style: AppTextStyles.bodyM.copyWith(color: AppColors.textPrimary, fontWeight: FontWeight.w500),
                             ),
                           ),
                         ],
                         if (invoice.employeeName != null) ...[
-                          const SizedBox(height: 10),
+                          const SizedBox(height: 12),
                           _DetailRow(
                             label: 'Nhân viên',
                             value: Text(
                               invoice.employeeName!,
-                              style: const TextStyle(fontSize: 13, color: Color(0xFF1B1C1C), fontWeight: FontWeight.w500),
+                              style: AppTextStyles.bodyM.copyWith(color: AppColors.textPrimary, fontWeight: FontWeight.w500),
                             ),
                           ),
                         ],
-                        const SizedBox(height: 10),
+                        const SizedBox(height: 12),
                         _DetailRow(
                           label: 'Thanh toán',
                           value: Text(
                             paymentLabel,
-                            style: const TextStyle(fontSize: 13, color: Color(0xFF1B1C1C), fontWeight: FontWeight.w500),
+                            style: AppTextStyles.bodyM.copyWith(color: AppColors.textPrimary, fontWeight: FontWeight.w500),
                           ),
                         ),
                       ],
                     ),
 
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 20),
 
                     // Danh sách món
                     _SectionTitle(title: 'Danh sách món (${invoice.details.length} món)'),
@@ -578,7 +594,7 @@ class _InvoiceDetailSheet extends StatelessWidget {
                       ],
                     ),
 
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 20),
 
                     // Tổng tiền
                     _SectionTitle(title: 'Tổng cộng'),
@@ -611,21 +627,20 @@ class _InvoiceDetailSheet extends StatelessWidget {
                           ),
                         ],
                         const SizedBox(height: 12),
-                        const Divider(height: 1, color: Color(0xFFE4E2E2)),
+                        const Divider(height: 1, color: AppColors.grey200),
                         const SizedBox(height: 12),
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            const Text(
+                            Text(
                               'Thành tiền',
-                              style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Color(0xFF1B1C1C)),
+                              style: AppTextStyles.bodyL.copyWith(fontWeight: FontWeight.bold, color: AppColors.textPrimary),
                             ),
                             Text(
                               '${currencyFmt.format(invoice.finalAmount)}đ',
-                              style: const TextStyle(
-                                fontSize: 18,
+                              style: AppTextStyles.h3.copyWith(
                                 fontWeight: FontWeight.bold,
-                                color: Color(0xFF735C00),
+                                color: AppColors.gold,
                               ),
                             ),
                           ],
@@ -635,61 +650,60 @@ class _InvoiceDetailSheet extends StatelessWidget {
 
                     // Điểm tích lũy
                     if (invoice.pointsEarned > 0) ...[
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 20),
                       Container(
                         padding: const EdgeInsets.all(16),
                         decoration: BoxDecoration(
                           gradient: LinearGradient(
                             colors: [
-                              const Color(0xFFFED65B).withOpacity(0.15),
-                              const Color(0xFFFFEEA0).withOpacity(0.08),
+                              AppColors.gold.withOpacity(0.12),
+                              AppColors.gold.withOpacity(0.04),
                             ],
                           ),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: const Color(0xFF9E7E00).withOpacity(0.25)),
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: AppColors.gold.withOpacity(0.3)),
                         ),
                         child: Row(
                           children: [
                             Container(
                               padding: const EdgeInsets.all(10),
                               decoration: BoxDecoration(
-                                color: const Color(0xFF735C00).withOpacity(0.1),
+                                color: AppColors.gold.withOpacity(0.1),
                                 shape: BoxShape.circle,
                               ),
-                              child: const Icon(Icons.stars_rounded, color: Color(0xFF735C00), size: 22),
+                              child: const Icon(Icons.stars_rounded, color: AppColors.gold, size: 24),
                             ),
                             const SizedBox(width: 12),
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  const Text(
+                                  Text(
                                     'Điểm tích lũy được',
-                                    style: TextStyle(fontSize: 12, color: Color(0xFF735C00)),
+                                    style: AppTextStyles.bodyS.copyWith(color: AppColors.gold, fontWeight: FontWeight.w600),
                                   ),
+                                  const SizedBox(height: 4),
                                   Row(
                                     children: [
                                       Text(
-                                        '+${invoice.pointsEarned} điểm',
-                                        style: const TextStyle(
-                                          fontSize: 18,
+                                        '+${(invoice.pointsEarned * invoice.pointsMultiplier).floor()} điểm',
+                                        style: AppTextStyles.h3.copyWith(
                                           fontWeight: FontWeight.bold,
-                                          color: Color(0xFF735C00),
+                                          color: AppColors.gold,
                                         ),
                                       ),
                                       if (invoice.pointsMultiplier > 1.0) ...[
-                                        const SizedBox(width: 6),
+                                        const SizedBox(width: 8),
                                         Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
                                           decoration: BoxDecoration(
-                                            color: const Color(0xFF735C00),
-                                            borderRadius: BorderRadius.circular(4),
+                                            color: AppColors.gold,
+                                            borderRadius: BorderRadius.circular(6),
                                           ),
                                           child: Text(
                                             'x${invoice.pointsMultiplier.toStringAsFixed(1)}',
-                                            style: const TextStyle(
+                                            style: AppTextStyles.caption.copyWith(
                                               color: Colors.white,
-                                              fontSize: 10,
                                               fontWeight: FontWeight.bold,
                                             ),
                                           ),

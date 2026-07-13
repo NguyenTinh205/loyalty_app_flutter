@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import '../../../../core/di/injection.dart';
+import '../../domain/repositories/notification_repository.dart';
+import '../../data/models/notification_model.dart';
 
 class NotifyScreen extends StatefulWidget {
   const NotifyScreen({super.key});
@@ -9,63 +13,141 @@ class NotifyScreen extends StatefulWidget {
 
 class _NotifyScreenState extends State<NotifyScreen> {
   int _selectedChip = 0;
-  final List<String> _chips = ['Tất cả', 'Khuyến mãi', 'Đơn hàng', 'Cập nhật'];
+  final List<String> _chips = ['Tất cả', 'Chưa đọc'];
 
-  final List<_NotifData> _notifications = [
-    _NotifData(
-      icon: Icons.local_offer_rounded,
-      title: 'Ưu đãi hôm nay: Giảm 50% khoai tây chiên',
-      body: 'Nhận ngay ưu đãi đặc biệt chỉ trong hôm nay. Áp dụng cho tất cả các chi nhánh.',
-      time: '2 phút trước',
-      category: 'Khuyến mãi',
-      hasUnread: true,
-      dateGroup: 'Hôm nay',
-    ),
-    _NotifData(
-      icon: Icons.receipt_long_rounded,
-      title: 'Đơn hàng #RES-8821 đã xác nhận',
-      body: 'Bàn đặt tại Grand Buffet - Quận 1 lúc 11:30 hôm nay đã được xác nhận.',
-      time: '45 phút trước',
-      category: 'Đơn hàng',
-      hasUnread: true,
-      dateGroup: 'Hôm nay',
-    ),
-    _NotifData(
-      icon: Icons.stars_rounded,
-      title: 'Bạn vừa tích được 120 điểm!',
-      body: 'Điểm thưởng từ hóa đơn #INV-20240515 đã được cộng vào tài khoản.',
-      time: '3 giờ trước',
-      category: 'Cập nhật',
-      dateGroup: 'Hôm nay',
-    ),
-    _NotifData(
-      icon: Icons.emoji_events_rounded,
-      title: 'Chúc mừng! Bạn đã thăng hạng Gold 🏆',
-      body: 'Từ hôm nay bạn là thành viên Vàng và nhận được nhiều ưu đãi đặc quyền hơn.',
-      time: '1 ngày trước',
-      category: 'Cập nhật',
-      dateGroup: 'Hôm qua',
-    ),
-    _NotifData(
-      icon: Icons.local_offer_rounded,
-      title: 'Combo cuối tuần - Tiết kiệm đến 30%',
-      body: 'Dành riêng cho thành viên Gold và Platinum. Áp dụng thứ 7 & Chủ nhật.',
-      time: '1 ngày trước',
-      category: 'Khuyến mãi',
-      dateGroup: 'Hôm qua',
-    ),
-  ];
+  List<NotificationModel> _notifications = [];
+  bool _isLoading = true;
+  bool _isMarkingAll = false;
+  String? _errorMessage;
 
-  List<_NotifData> get _filtered {
-    if (_selectedChip == 0) return _notifications;
-    return _notifications.where((n) => n.category == _chips[_selectedChip]).toList();
+  late final NotificationRepository _repo;
+
+  @override
+  void initState() {
+    super.initState();
+    _repo = sl<NotificationRepository>();
+    _loadNotifications();
+  }
+
+  Future<void> _loadNotifications() async {
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+    try {
+      final data = await _repo.getNotifications(limit: 50, offset: 0);
+      setState(() {
+        _notifications = data;
+        _isLoading = false;
+      });
+    } catch (e) {
+      setState(() {
+        _errorMessage = 'Tải thông báo thất bại';
+        _isLoading = false;
+      });
+    }
+  }
+
+  Future<void> _markAsRead(NotificationModel n) async {
+    if (n.isRead) return;
+    // Optimistic update
+    final idx = _notifications.indexWhere((x) => x.id == n.id);
+    if (idx == -1) return;
+    setState(() {
+      _notifications[idx] = n.copyWith(isRead: true, readAt: DateTime.now());
+    });
+    try {
+      await _repo.markAsRead(n.id);
+    } catch (_) {
+      // Rollback nếu lỗi
+      setState(() {
+        _notifications[idx] = n;
+      });
+    }
+  }
+
+  Future<void> _markAllAsRead() async {
+    if (_unreadCount == 0) return;
+    setState(() => _isMarkingAll = true);
+    try {
+      await _repo.markAllAsRead();
+      setState(() {
+        _notifications = _notifications
+            .map((n) => n.copyWith(isRead: true, readAt: DateTime.now()))
+            .toList();
+      });
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Có lỗi xảy ra, vui lòng thử lại')),
+        );
+      }
+    } finally {
+      setState(() => _isMarkingAll = false);
+    }
+  }
+
+  int get _unreadCount => _notifications.where((n) => !n.isRead).length;
+
+  List<NotificationModel> get _filtered {
+    if (_selectedChip == 1) return _notifications.where((n) => !n.isRead).toList();
+    return _notifications;
+  }
+
+  String _getDateGroup(DateTime dt) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final yesterday = today.subtract(const Duration(days: 1));
+    final checkDate = DateTime(dt.year, dt.month, dt.day);
+    if (checkDate == today) return 'Hôm nay';
+    if (checkDate == yesterday) return 'Hôm qua';
+    return DateFormat('dd/MM/yyyy').format(dt);
+  }
+
+  IconData _iconForType(String type) {
+    switch (type.toUpperCase()) {
+      case 'POINTS_EARNED':
+        return Icons.stars_rounded;
+      case 'POINTS_REDEEMED':
+        return Icons.local_offer_rounded;
+      case 'INVOICE':
+        return Icons.receipt_long_rounded;
+      case 'BOOKING':
+        return Icons.table_restaurant_rounded;
+      case 'PROMOTION':
+        return Icons.celebration_rounded;
+      case 'RANK_UP':
+        return Icons.military_tech_rounded;
+      default:
+        return Icons.notifications_rounded;
+    }
+  }
+
+  String _labelForType(String type) {
+    switch (type.toUpperCase()) {
+      case 'POINTS_EARNED':
+        return 'Tích điểm';
+      case 'POINTS_REDEEMED':
+        return 'Đổi điểm';
+      case 'INVOICE':
+        return 'Đơn hàng';
+      case 'BOOKING':
+        return 'Đặt bàn';
+      case 'PROMOTION':
+        return 'Ưu đãi';
+      case 'RANK_UP':
+        return 'Hạng thành viên';
+      default:
+        return 'Thông báo';
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final grouped = <String, List<_NotifData>>{};
+    final grouped = <String, List<NotificationModel>>{};
     for (final n in _filtered) {
-      grouped.putIfAbsent(n.dateGroup, () => []).add(n);
+      final key = _getDateGroup(n.createdAt);
+      grouped.putIfAbsent(key, () => []).add(n);
     }
 
     return Scaffold(
@@ -84,22 +166,33 @@ class _NotifyScreenState extends State<NotifyScreen> {
           ),
         ),
         actions: [
-          TextButton(
-            onPressed: () {
-              setState(() {
-                for (final n in _notifications) {
-                  n.hasUnread = false;
-                }
-              });
-            },
-            child: const Text(
-              'Đọc tất cả',
-              style: TextStyle(
-                color: Color(0xFF735C00),
-                fontWeight: FontWeight.bold,
-                fontSize: 13,
-              ),
-            ),
+          if (_unreadCount > 0)
+            _isMarkingAll
+                ? const Padding(
+                    padding: EdgeInsets.all(12),
+                    child: SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Color(0xFF735C00),
+                      ),
+                    ),
+                  )
+                : TextButton(
+                    onPressed: _markAllAsRead,
+                    child: const Text(
+                      'Đọc tất cả',
+                      style: TextStyle(
+                        color: Color(0xFF735C00),
+                        fontWeight: FontWeight.bold,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ),
+          IconButton(
+            icon: const Icon(Icons.refresh_rounded, color: Color(0xFF735C00)),
+            onPressed: _loadNotifications,
           ),
         ],
         bottom: PreferredSize(
@@ -107,77 +200,147 @@ class _NotifyScreenState extends State<NotifyScreen> {
           child: Container(color: const Color(0xFFE4E2E2), height: 1),
         ),
       ),
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // ── Filter chips ──
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            child: Row(
-              children: List.generate(_chips.length, (i) {
-                final selected = _selectedChip == i;
-                return GestureDetector(
-                  onTap: () => setState(() => _selectedChip = i),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    margin: const EdgeInsets.only(right: 8),
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                    decoration: BoxDecoration(
-                      color: selected
-                          ? const Color(0xFF735C00)
-                          : Colors.white,
-                      borderRadius: BorderRadius.circular(100),
-                      border: Border.all(
-                        color: selected
-                            ? const Color(0xFF735C00)
-                            : const Color(0xFFE4E2E2),
-                      ),
-                    ),
-                    child: Text(
-                      _chips[i],
-                      style: TextStyle(
-                        color: selected ? Colors.white : const Color(0xFF444748),
-                        fontWeight: FontWeight.w600,
-                        fontSize: 13,
-                      ),
-                    ),
-                  ),
-                );
-              }),
-            ),
-          ),
-
-          // ── Danh sách thông báo ──
-          Expanded(
-            child: grouped.isEmpty
-                ? _buildEmpty()
-                : ListView(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    children: [
-                      for (final group in grouped.entries) ...[
-                        // Group header
-                        Padding(
-                          padding: const EdgeInsets.only(top: 4, bottom: 10, left: 2),
-                          child: Text(
-                            group.key.toUpperCase(),
-                            style: const TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.bold,
-                              color: Color(0xFF747878),
-                              letterSpacing: 1.2,
+      body: _isLoading
+          ? const Center(child: CircularProgressIndicator(color: Color(0xFF735C00)))
+          : _errorMessage != null
+              ? _buildError()
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // ── Filter chips ──
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                      child: Row(
+                        children: List.generate(_chips.length, (i) {
+                          final selected = _selectedChip == i;
+                          final isUnread = i == 1;
+                          return GestureDetector(
+                            onTap: () => setState(() => _selectedChip = i),
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 200),
+                              margin: const EdgeInsets.only(right: 8),
+                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                              decoration: BoxDecoration(
+                                color: selected ? const Color(0xFF735C00) : Colors.white,
+                                borderRadius: BorderRadius.circular(100),
+                                border: Border.all(
+                                  color: selected ? const Color(0xFF735C00) : const Color(0xFFE4E2E2),
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  Text(
+                                    _chips[i],
+                                    style: TextStyle(
+                                      color: selected ? Colors.white : const Color(0xFF444748),
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: 13,
+                                    ),
+                                  ),
+                                  if (isUnread && _unreadCount > 0) ...[
+                                    const SizedBox(width: 6),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                                      decoration: BoxDecoration(
+                                        color: selected
+                                            ? Colors.white.withValues(alpha: 0.3)
+                                            : const Color(0xFF735C00).withValues(alpha: 0.12),
+                                        borderRadius: BorderRadius.circular(100),
+                                      ),
+                                      child: Text(
+                                        '$_unreadCount',
+                                        style: TextStyle(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.bold,
+                                          color: selected ? Colors.white : const Color(0xFF735C00),
+                                        ),
+                                      ),
+                                    ),
+                                  ]
+                                ],
+                              ),
                             ),
-                          ),
-                        ),
-                        for (final n in group.value)
-                          _buildNotifyItem(n),
-                        const SizedBox(height: 8),
-                      ],
-                      const SizedBox(height: 16),
-                    ],
-                  ),
-          ),
-        ],
+                          );
+                        }),
+                      ),
+                    ),
+
+                    // ── Danh sách thông báo ──
+                    Expanded(
+                      child: grouped.isEmpty
+                          ? _buildEmpty()
+                          : RefreshIndicator(
+                              color: const Color(0xFF735C00),
+                              onRefresh: _loadNotifications,
+                              child: ListView(
+                                padding: const EdgeInsets.symmetric(horizontal: 16),
+                                children: [
+                                  for (final group in grouped.entries) ...[
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 4, bottom: 10, left: 2),
+                                      child: Text(
+                                        group.key.toUpperCase(),
+                                        style: const TextStyle(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.bold,
+                                          color: Color(0xFF747878),
+                                          letterSpacing: 1.2,
+                                        ),
+                                      ),
+                                    ),
+                                    for (final n in group.value) _buildNotifyItem(n),
+                                    const SizedBox(height: 8),
+                                  ],
+                                  const SizedBox(height: 16),
+                                ],
+                              ),
+                            ),
+                    ),
+                  ],
+                ),
+    );
+  }
+
+  Widget _buildError() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24.0),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                color: Colors.red.withValues(alpha: 0.06),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(Icons.wifi_off_rounded, size: 40, color: Colors.red),
+            ),
+            const SizedBox(height: 16),
+            const Text(
+              'Không thể tải thông báo',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF1B1C1C)),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              _errorMessage ?? '',
+              style: const TextStyle(fontSize: 13, color: Color(0xFF747878)),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 20),
+            ElevatedButton.icon(
+              onPressed: _loadNotifications,
+              icon: const Icon(Icons.refresh_rounded, size: 16),
+              label: const Text('Thử lại'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF735C00),
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -190,7 +353,7 @@ class _NotifyScreenState extends State<NotifyScreen> {
           Container(
             padding: const EdgeInsets.all(24),
             decoration: BoxDecoration(
-              color: const Color(0xFF735C00).withOpacity(0.06),
+              color: const Color(0xFF735C00).withValues(alpha: 0.06),
               shape: BoxShape.circle,
             ),
             child: const Icon(Icons.notifications_none_rounded, size: 48, color: Color(0xFF735C00)),
@@ -201,34 +364,32 @@ class _NotifyScreenState extends State<NotifyScreen> {
             style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF1B1C1C)),
           ),
           const SizedBox(height: 6),
-          const Text(
-            'Bạn đã xem hết thông báo rồi!',
-            style: TextStyle(fontSize: 13, color: Color(0xFF747878)),
+          Text(
+            _selectedChip == 1 ? 'Bạn đã đọc hết thông báo rồi!' : 'Bạn chưa có thông báo nào.',
+            style: const TextStyle(fontSize: 13, color: Color(0xFF747878)),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildNotifyItem(_NotifData n) {
+  Widget _buildNotifyItem(NotificationModel n) {
+    final unread = !n.isRead;
     return GestureDetector(
-      onTap: () => setState(() => n.hasUnread = false),
-      child: Container(
+      onTap: () => _markAsRead(n),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 250),
         margin: const EdgeInsets.only(bottom: 10),
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: n.hasUnread
-              ? const Color(0xFFFED65B).withOpacity(0.06)
-              : Colors.white,
+          color: unread ? const Color(0xFFFFF8E1) : Colors.white,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: n.hasUnread
-                ? const Color(0xFF9E7E00).withOpacity(0.2)
-                : const Color(0xFFE4E2E2),
+            color: unread ? const Color(0xFFD4AF37).withValues(alpha: 0.4) : const Color(0xFFE4E2E2),
           ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.02),
+              color: Colors.black.withValues(alpha: unread ? 0.04 : 0.02),
               blurRadius: 6,
               offset: const Offset(0, 2),
             ),
@@ -237,14 +398,38 @@ class _NotifyScreenState extends State<NotifyScreen> {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Icon
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: const Color(0xFF735C00).withOpacity(0.08),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Icon(n.icon, color: const Color(0xFF735C00), size: 20),
+            // Icon với badge chưa đọc
+            Stack(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: unread
+                        ? const Color(0xFF735C00).withValues(alpha: 0.12)
+                        : const Color(0xFF735C00).withValues(alpha: 0.06),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(
+                    _iconForType(n.type),
+                    color: const Color(0xFF735C00),
+                    size: 20,
+                  ),
+                ),
+                if (unread)
+                  Positioned(
+                    top: 0,
+                    right: 0,
+                    child: Container(
+                      width: 9,
+                      height: 9,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFD4AF37),
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Colors.white, width: 1.5),
+                      ),
+                    ),
+                  ),
+              ],
             ),
             const SizedBox(width: 12),
 
@@ -253,30 +438,13 @@ class _NotifyScreenState extends State<NotifyScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: Text(
-                          n.title,
-                          style: TextStyle(
-                            fontWeight: n.hasUnread ? FontWeight.bold : FontWeight.w600,
-                            fontSize: 14,
-                            color: const Color(0xFF1B1C1C),
-                          ),
-                        ),
-                      ),
-                      if (n.hasUnread)
-                        Container(
-                          width: 8,
-                          height: 8,
-                          margin: const EdgeInsets.only(left: 8, top: 4),
-                          decoration: const BoxDecoration(
-                            color: Color(0xFF735C00),
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                    ],
+                  Text(
+                    n.title,
+                    style: TextStyle(
+                      fontWeight: unread ? FontWeight.bold : FontWeight.w600,
+                      fontSize: 14,
+                      color: const Color(0xFF1B1C1C),
+                    ),
                   ),
                   const SizedBox(height: 4),
                   Text(
@@ -295,11 +463,11 @@ class _NotifyScreenState extends State<NotifyScreen> {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFFED65B).withOpacity(0.12),
+                          color: const Color(0xFFFED65B).withValues(alpha: 0.15),
                           borderRadius: BorderRadius.circular(100),
                         ),
                         child: Text(
-                          n.category,
+                          _labelForType(n.type),
                           style: const TextStyle(
                             fontSize: 10,
                             fontWeight: FontWeight.bold,
@@ -309,40 +477,36 @@ class _NotifyScreenState extends State<NotifyScreen> {
                       ),
                       const SizedBox(width: 8),
                       Text(
-                        n.time,
-                        style: const TextStyle(
-                          color: Color(0xFF747878),
-                          fontSize: 11,
-                        ),
+                        DateFormat('HH:mm').format(n.createdAt),
+                        style: const TextStyle(color: Color(0xFF747878), fontSize: 11),
                       ),
+                      if (unread) ...[
+                        const SizedBox(width: 8),
+                        const Text(
+                          '• Chưa đọc',
+                          style: TextStyle(
+                            color: Color(0xFF735C00),
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ]
                     ],
                   ),
                 ],
               ),
+            ),
+
+            // Arrow icon
+            const SizedBox(width: 4),
+            Icon(
+              Icons.chevron_right_rounded,
+              color: unread ? const Color(0xFF735C00) : const Color(0xFFBDBDBD),
+              size: 18,
             ),
           ],
         ),
       ),
     );
   }
-}
-
-class _NotifData {
-  final IconData icon;
-  final String title;
-  final String body;
-  final String time;
-  final String category;
-  final String dateGroup;
-  bool hasUnread;
-
-  _NotifData({
-    required this.icon,
-    required this.title,
-    required this.body,
-    required this.time,
-    required this.category,
-    required this.dateGroup,
-    this.hasUnread = false,
-  });
 }
