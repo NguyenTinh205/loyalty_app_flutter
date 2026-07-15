@@ -658,7 +658,7 @@ class _InvoiceCheckoutScreenState extends State<InvoiceCheckoutScreen> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      "Thuế VAT:",
+                      "Thuế (VAT 10%):",
                       style: AppTextStyles.bodyM.copyWith(
                         color: AppColors.textSecondary,
                       ),
@@ -694,12 +694,55 @@ class _InvoiceCheckoutScreenState extends State<InvoiceCheckoutScreen> {
                   ],
                 ),
               ],
-              const SizedBox(height: 16),
+              const SizedBox(height: 8),
+              const Divider(color: AppColors.grey200),
+              const SizedBox(height: 8),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    "Tổng thanh toán gốc:",
+                    "Tổng tiền chưa giảm:",
+                    style: AppTextStyles.bodyM.copyWith(
+                      color: AppColors.textPrimary,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  Text(
+                    _formatCurrency((invoice.subTotal + invoice.taxAmount + invoice.serviceCharge).round()),
+                    style: AppTextStyles.bodyM.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    "Mức giảm ưu đãi:",
+                    style: AppTextStyles.bodyM.copyWith(
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                  Text(
+                    "- ${_formatCurrency((invoice.voucherDiscount + invoice.discountAmount).round())}",
+                    style: AppTextStyles.bodyM.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: Colors.green,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              const Divider(color: AppColors.grey200),
+              const SizedBox(height: 8),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    "Tổng số tiền thanh toán:",
                     style: AppTextStyles.bodyL.copyWith(
                       fontWeight: FontWeight.bold,
                       color: AppColors.textPrimary,
@@ -1402,84 +1445,165 @@ class _InvoiceCheckoutScreenState extends State<InvoiceCheckoutScreen> {
                   const SizedBox(height: 24),
 
                   // 4. Payment Calculation Summary
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: cardColor,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: AppColors.grey200),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.02),
-                          blurRadius: 10,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
-                    ),
-                    child: Column(
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(
-                              "Tiền tạm tính",
-                              style: AppTextStyles.bodyM.copyWith(
-                                color: AppColors.textSecondary,
-                              ),
-                            ),
-                            Text(
-                              _formatCurrency(_subtotal),
-                              style: AppTextStyles.bodyM.copyWith(
-                                color: AppColors.textPrimary,
-                                fontWeight: FontWeight.w500,
-                              ),
+                  Builder(
+                    builder: (context) {
+                      final subTotalVal = _previewData?.invoice?.subTotal ?? _subtotal;
+                      final taxVal = _previewData?.invoice?.taxAmount ?? 0.0;
+                      final serviceVal = _previewData?.invoice?.serviceCharge ?? 0.0;
+                      final double originalTotal = subTotalVal + taxVal + serviceVal;
+
+                      return Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: cardColor,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: AppColors.grey200),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.02),
+                              blurRadius: 10,
+                              offset: const Offset(0, 4),
                             ),
                           ],
                         ),
-                        const SizedBox(height: 8),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        child: Column(
                           children: [
-                            Text(
-                              "Mức giảm ưu đãi",
-                              style: AppTextStyles.bodyM.copyWith(
-                                color: AppColors.textSecondary,
-                              ),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  "Tiền tạm tính",
+                                  style: AppTextStyles.bodyM.copyWith(
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
+                                Text(
+                                  _formatCurrency(subTotalVal),
+                                  style: AppTextStyles.bodyM.copyWith(
+                                    color: AppColors.textPrimary,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ],
                             ),
-                            Text(
-                              "- ${_formatCurrency(_discountAmount)}",
-                              style: AppTextStyles.bodyM.copyWith(
-                                color: Colors.green,
-                                fontWeight: FontWeight.bold,
+                            if (taxVal > 0) ...[
+                              const SizedBox(height: 8),
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Text(
+                                    "Thuế (VAT 10%)",
+                                    style: AppTextStyles.bodyM.copyWith(
+                                      color: AppColors.textSecondary,
+                                    ),
+                                  ),
+                                  Text(
+                                    _formatCurrency(taxVal),
+                                    style: AppTextStyles.bodyM.copyWith(
+                                      color: AppColors.textPrimary,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ],
                               ),
+                            ],
+                            if (serviceVal > 0) ...[
+                              const SizedBox(height: 8),
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Text(
+                                    "Phí dịch vụ",
+                                    style: AppTextStyles.bodyM.copyWith(
+                                      color: AppColors.textSecondary,
+                                    ),
+                                  ),
+                                  Text(
+                                    _formatCurrency(serviceVal),
+                                    style: AppTextStyles.bodyM.copyWith(
+                                      color: AppColors.textPrimary,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                            const SizedBox(height: 8),
+                            const Divider(color: AppColors.grey200),
+                            const SizedBox(height: 8),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  "Tổng tiền chưa giảm",
+                                  style: AppTextStyles.bodyM.copyWith(
+                                    color: AppColors.textPrimary,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                                Text(
+                                  _formatCurrency(originalTotal),
+                                  style: AppTextStyles.bodyM.copyWith(
+                                    color: AppColors.textPrimary,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  "Mức giảm ưu đãi",
+                                  style: AppTextStyles.bodyM.copyWith(
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
+                                Text(
+                                  "- ${_formatCurrency(
+                                      _previewData?.invoice != null
+                                          ? (_previewData!.invoice!.voucherDiscount +
+                                              _previewData!.invoice!.discountAmount)
+                                          : _discountAmount
+                                  )}",
+                                  style: AppTextStyles.bodyM.copyWith(
+                                    color: Colors.green,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+                            const Divider(color: AppColors.grey200),
+                            const SizedBox(height: 8),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    "Tổng số tiền thanh toán",
+                                    style: AppTextStyles.bodyL.copyWith(
+                                      color: AppColors.textPrimary,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  _formatCurrency(_finalAmount),
+                                  style: AppTextStyles.bodyL.copyWith(
+                                    color: AppColors.gold,
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ],
                             ),
                           ],
                         ),
-                        const SizedBox(height: 12),
-                        const Divider(color: AppColors.grey200),
-                        const SizedBox(height: 8),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(
-                              "Tổng số tiền thanh toán",
-                              style: AppTextStyles.bodyL.copyWith(
-                                color: AppColors.textPrimary,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            Text(
-                              _formatCurrency(_finalAmount),
-                              style: AppTextStyles.bodyL.copyWith(
-                                color: AppColors.gold,
-                                fontSize: 18,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
+                      );
+                    }
                   ),
                   const SizedBox(height: 32),
 

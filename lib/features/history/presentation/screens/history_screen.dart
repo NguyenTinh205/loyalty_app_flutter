@@ -148,14 +148,29 @@ class _InvoicesTabContent extends StatelessWidget {
               itemCount: state.invoices.length,
               separatorBuilder: (_, __) => const SizedBox(height: 12),
               itemBuilder: (context, index) {
+                final invoice = state.invoices[index];
+                PointTransaction? matchingTx;
+                try {
+                  matchingTx = state.transactions.firstWhere(
+                    (tx) => tx.transactionType == PointTransactionType.earn &&
+                        tx.description != null &&
+                        tx.description!.contains(invoice.invoiceCode),
+                  );
+                } catch (_) {
+                  matchingTx = null;
+                }
                 return _InvoiceCard(
-                  invoice: state.invoices[index],
+                  invoice: invoice,
+                  matchingTransaction: matchingTx,
                   onTap: () {
                     showModalBottomSheet(
                       context: context,
                       isScrollControlled: true,
                       backgroundColor: Colors.transparent,
-                      builder: (_) => _InvoiceDetailSheet(invoice: state.invoices[index]),
+                      builder: (_) => _InvoiceDetailSheet(
+                        invoice: invoice,
+                        matchingTransaction: matchingTx,
+                      ),
                     );
                   },
                 );
@@ -176,9 +191,14 @@ class _InvoicesTabContent extends StatelessWidget {
 // ─────────────────────────────────────────────
 class _InvoiceCard extends StatelessWidget {
   final Invoice invoice;
+  final PointTransaction? matchingTransaction;
   final VoidCallback onTap;
 
-  const _InvoiceCard({required this.invoice, required this.onTap});
+  const _InvoiceCard({
+    required this.invoice,
+    this.matchingTransaction,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -368,7 +388,7 @@ class _InvoiceCard extends StatelessWidget {
                                 const Icon(Icons.stars_rounded, size: 10, color: Color(0xFF735C00)),
                                 const SizedBox(width: 3),
                                 Text(
-                                  '+${(invoice.pointsEarned * invoice.pointsMultiplier).floor()} điểm',
+                                  '+${matchingTransaction != null ? matchingTransaction!.points : (invoice.pointsEarned * invoice.pointsMultiplier).floor()} điểm',
                                   style: const TextStyle(
                                     fontSize: 10,
                                     color: Color(0xFF735C00),
@@ -425,8 +445,12 @@ class _InvoiceCard extends StatelessWidget {
 // ─────────────────────────────────────────────
 class _InvoiceDetailSheet extends StatelessWidget {
   final Invoice invoice;
+  final PointTransaction? matchingTransaction;
 
-  const _InvoiceDetailSheet({required this.invoice});
+  const _InvoiceDetailSheet({
+    required this.invoice,
+    this.matchingTransaction,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -602,14 +626,7 @@ class _InvoiceDetailSheet extends StatelessWidget {
                     _DetailCard(
                       children: [
                         _AmountRow(label: 'Tạm tính', value: '${currencyFmt.format(invoice.subTotal)}đ'),
-                        if (invoice.taxAmount > 0) ...[
-                          const SizedBox(height: 8),
-                          _AmountRow(label: 'Thuế (VAT)', value: '${currencyFmt.format(invoice.taxAmount)}đ'),
-                        ],
-                        if (invoice.serviceCharge > 0) ...[
-                          const SizedBox(height: 8),
-                          _AmountRow(label: 'Phí dịch vụ', value: '${currencyFmt.format(invoice.serviceCharge)}đ'),
-                        ],
+                        _buildVATAndTotalBeforeDiscountRows(invoice, currencyFmt),
                         if (invoice.discountAmount > 0) ...[
                           const SizedBox(height: 8),
                           _AmountRow(
@@ -686,13 +703,13 @@ class _InvoiceDetailSheet extends StatelessWidget {
                                   Row(
                                     children: [
                                       Text(
-                                        '+${(invoice.pointsEarned * invoice.pointsMultiplier).floor()} điểm',
+                                        '+${matchingTransaction != null ? matchingTransaction!.points : (invoice.pointsEarned * invoice.pointsMultiplier).floor()} điểm',
                                         style: AppTextStyles.h3.copyWith(
                                           fontWeight: FontWeight.bold,
                                           color: AppColors.gold,
                                         ),
                                       ),
-                                      if (invoice.pointsMultiplier > 1.0) ...[
+                                      if ((matchingTransaction != null ? matchingTransaction!.multiplierApplied : invoice.pointsMultiplier) > 1.0) ...[
                                         const SizedBox(width: 8),
                                         Container(
                                           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
@@ -701,7 +718,7 @@ class _InvoiceDetailSheet extends StatelessWidget {
                                             borderRadius: BorderRadius.circular(6),
                                           ),
                                           child: Text(
-                                            'x${invoice.pointsMultiplier.toStringAsFixed(1)}',
+                                            'x${(matchingTransaction != null ? matchingTransaction!.multiplierApplied : invoice.pointsMultiplier).toStringAsFixed(1)}',
                                             style: AppTextStyles.caption.copyWith(
                                               color: Colors.white,
                                               fontWeight: FontWeight.bold,
@@ -1046,4 +1063,38 @@ class _EmptyState extends StatelessWidget {
       ),
     );
   }
+}
+
+Widget _buildVATAndTotalBeforeDiscountRows(Invoice invoice, NumberFormat currencyFmt) {
+  final displayTax = invoice.taxAmount > 0
+      ? invoice.taxAmount
+      : (invoice.finalAmount + invoice.voucherDiscount + invoice.discountAmount - invoice.subTotal - invoice.serviceCharge)
+          .clamp(0.0, double.infinity);
+
+  final showVAT = displayTax > 0;
+  final showServiceCharge = invoice.serviceCharge > 0;
+  
+  final totalBeforeDiscount = invoice.subTotal + displayTax + invoice.serviceCharge;
+  final showTotalBeforeDiscount = invoice.voucherDiscount > 0 || invoice.discountAmount > 0;
+
+  return Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      if (showVAT) ...[
+        const SizedBox(height: 8),
+        _AmountRow(label: 'Thuế (VAT)', value: '${currencyFmt.format(displayTax)}đ'),
+      ],
+      if (showServiceCharge) ...[
+        const SizedBox(height: 8),
+        _AmountRow(label: 'Phí dịch vụ', value: '${currencyFmt.format(invoice.serviceCharge)}đ'),
+      ],
+      if (showTotalBeforeDiscount) ...[
+        const SizedBox(height: 8),
+        _AmountRow(
+          label: 'Tổng tiền chưa giảm',
+          value: '${currencyFmt.format(totalBeforeDiscount)}đ',
+        ),
+      ],
+    ],
+  );
 }
