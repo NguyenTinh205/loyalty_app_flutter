@@ -149,132 +149,143 @@ class _OtpScreenState extends State<OtpScreen> with CodeAutoFill {
             elevation: 0,
             leading: IconButton(
               icon: const Icon(Icons.arrow_back_ios_new_rounded, color: AppColors.textPrimary),
-              onPressed: () => context.pop(),
+              onPressed: () {
+                context.read<AuthBloc>().add(ClearOtpState());
+                context.pop();
+              },
             ),
             centerTitle: true,
           ),
-          body: SafeArea(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const SizedBox(height: 20),
-                  Text(
-                    'Nhập mã xác thực',
-                    style: AppTextStyles.h1.copyWith(
-                      color: AppColors.textPrimary,
-                      fontWeight: FontWeight.bold,
+          body: PopScope(
+            canPop: true,
+            onPopInvokedWithResult: (didPop, result) {
+              if (didPop) {
+                context.read<AuthBloc>().add(ClearOtpState());
+              }
+            },
+            child: SafeArea(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const SizedBox(height: 20),
+                    Text(
+                      'Nhập mã xác thực',
+                      style: AppTextStyles.h1.copyWith(
+                        color: AppColors.textPrimary,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Mã OTP đã được gửi đến số ${widget.phone}',
-                    style: AppTextStyles.bodyM.copyWith(color: AppColors.textSecondary),
-                  ),
-                  const SizedBox(height: 40),
-                  TextField(
-                    controller: _otpController,
-                    keyboardType: TextInputType.number,
-                    autofillHints: const [AutofillHints.oneTimeCode],
-                    textAlign: TextAlign.center,
-                    style: AppTextStyles.h1.copyWith(
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 12,
+                    const SizedBox(height: 8),
+                    Text(
+                      'Mã OTP đã được gửi đến số ${widget.phone}',
+                      style: AppTextStyles.bodyM.copyWith(color: AppColors.textSecondary),
                     ),
-                    decoration: InputDecoration(
-                      hintText: '000000',
-                      hintStyle: AppTextStyles.h1.copyWith(
-                        color: AppColors.grey300,
+                    const SizedBox(height: 40),
+                    TextField(
+                      controller: _otpController,
+                      keyboardType: TextInputType.number,
+                      autofillHints: const [AutofillHints.oneTimeCode],
+                      textAlign: TextAlign.center,
+                      style: AppTextStyles.h1.copyWith(
+                        fontWeight: FontWeight.bold,
                         letterSpacing: 12,
                       ),
-                      filled: true,
-                      fillColor: AppColors.surface,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: const BorderSide(color: AppColors.grey200),
+                      decoration: InputDecoration(
+                        hintText: '000000',
+                        hintStyle: AppTextStyles.h1.copyWith(
+                          color: AppColors.grey300,
+                          letterSpacing: 12,
+                        ),
+                        filled: true,
+                        fillColor: AppColors.surface,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: const BorderSide(color: AppColors.grey200),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: const BorderSide(color: AppColors.grey200),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: const BorderSide(color: AppColors.gold, width: 1.5),
+                        ),
                       ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: const BorderSide(color: AppColors.grey200),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: const BorderSide(color: AppColors.gold, width: 1.5),
-                      ),
+                      maxLength: 6,
                     ),
-                    maxLength: 6,
-                  ),
-                  const SizedBox(height: 32),
-                  BlocBuilder<AuthBloc, AuthState>(
-                    builder: (context, state) {
-                      return SizedBox(
-                        width: double.infinity,
-                        height: 56,
-                        child: ElevatedButton(
-                          onPressed: state.isLoading
-                              ? null
-                              : () {
-                                  if (_otpController.text.length == 6) {
-                                    context.read<AuthBloc>().add(
-                                          VerifyOtpRequested(widget.phone, _otpController.text),
-                                        );
-                                  }
-                                },
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.gold.withOpacity(0.08),
-                            foregroundColor: AppColors.gold,
-                            elevation: 0,
-                            side: const BorderSide(color: AppColors.gold, width: 1.5),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
+                    const SizedBox(height: 32),
+                    BlocBuilder<AuthBloc, AuthState>(
+                      builder: (context, state) {
+                        return SizedBox(
+                          width: double.infinity,
+                          height: 56,
+                          child: ElevatedButton(
+                            onPressed: state.isLoading
+                                ? null
+                                : () {
+                                    if (_otpController.text.length == 6) {
+                                      context.read<AuthBloc>().add(
+                                            VerifyOtpRequested(widget.phone, _otpController.text),
+                                          );
+                                    }
+                                  },
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppColors.gold.withOpacity(0.08),
+                              foregroundColor: AppColors.gold,
+                              elevation: 0,
+                              side: const BorderSide(color: AppColors.gold, width: 1.5),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
                             ),
-                          ),
-                          child: state.isLoading
-                              ? const SizedBox(
-                                  height: 24,
-                                  width: 24,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    valueColor: AlwaysStoppedAnimation(
-                                      AppColors.gold,
+                            child: state.isLoading
+                                ? const SizedBox(
+                                    height: 24,
+                                    width: 24,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      valueColor: AlwaysStoppedAnimation(
+                                        AppColors.gold,
+                                      ),
+                                    ),
+                                  )
+                                : Text(
+                                    'XÁC NHẬN',
+                                    style: AppTextStyles.button.copyWith(
+                                      fontSize: 16,
+                                      color: AppColors.gold,
                                     ),
                                   ),
-                                )
-                              : Text(
-                                  'XÁC NHẬN',
-                                  style: AppTextStyles.button.copyWith(
-                                    fontSize: 16,
-                                    color: AppColors.gold,
-                                  ),
-                                ),
-                        ),
-                      );
-                    },
-                  ),
-                  const SizedBox(height: 24),
-                  Center(
-                    child: TextButton(
-                      onPressed: _canResend
-                          ? () {
-                              context.read<AuthBloc>().add(SendOtpRequested(widget.phone));
-                              setState(() {
-                                _secondsRemaining = 60;
-                                _canResend = false;
-                              });
-                              _startTimer();
-                            }
-                          : null,
-                      child: Text(
-                        _canResend ? 'Gửi lại mã' : 'Gửi lại mã (${_secondsRemaining}s)',
-                        style: AppTextStyles.bodyM.copyWith(
-                          color: _canResend ? AppColors.gold : AppColors.grey400,
-                          fontWeight: FontWeight.bold,
+                          ),
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 24),
+                    Center(
+                      child: TextButton(
+                        onPressed: _canResend
+                            ? () {
+                                context.read<AuthBloc>().add(SendOtpRequested(widget.phone));
+                                setState(() {
+                                  _secondsRemaining = 60;
+                                  _canResend = false;
+                                });
+                                _startTimer();
+                              }
+                            : null,
+                        child: Text(
+                          _canResend ? 'Gửi lại mã' : 'Gửi lại mã (${_secondsRemaining}s)',
+                          style: AppTextStyles.bodyM.copyWith(
+                            color: _canResend ? AppColors.gold : AppColors.grey400,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),

@@ -63,6 +63,8 @@ class LogoutRequested extends AuthEvent {}
 
 class SessionExpired extends AuthEvent {}
 
+class ClearOtpState extends AuthEvent {}
+
 // States
 class AuthState extends Equatable {
   final bool isLoading;
@@ -269,6 +271,10 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
         errorMessage: 'Phiên làm việc đã hết hạn. Vui lòng đăng nhập lại.',
       ));
       add(CheckBiometricStatus());
+    });
+
+    on<ClearOtpState>((event, emit) {
+      emit(state.copyWith(isOtpSent: false, errorMessage: null, successMessage: null));
     });
   }
 }
